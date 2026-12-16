@@ -1,0 +1,4 @@
+// marketHoliday 1.0.1 发布前校验。先确认目标节点已加载本版本 src/marketHoliday 中的日历。
+// 单节点只运行 single/test_calendar_update.txt，集群只运行 cluster/test_calendar_update.txt。
+// 集群在提供日历查询的每个数据节点和计算节点上分别执行。脚本只读，无需配置 DATA_DIR。
+// 每个节点共 271 项。2.00.11 之前的 2.x 版本跳过 4 项 CFET 和日历类型检查。

@@ -1,0 +1,1415 @@
+// DolphinDB 交易日历发布验收 | marketHoliday 1.0.1 | 2027 | 日历基线 8d3a26c
+// 在已加载本次日历的单节点或每个提供日历查询的数据 / 计算节点上分别运行。
+// 只查询当前节点，无需文件路径或管理员权限。不会加载、写入或替换交易日历。
+// 预期日期固定在脚本内，检查本次发布是否正确加载。后续公告调整时需同步更新预期值。
+// 2024–2027 年每年 67 个代码，另含 XHKG 2023、SZSE 和 XSHE 1993，共 271 项。
+// XMOS 和 XSAU 沿用 holidayDate，预期排除周末，含 XMOS 的 2 月 20 日及 XSAU 的 50 个交易周日。
+// CFET 使用 tradingDate，预期包含 1 月 31 日、2 月 14 日、5 月 8 日、9 月 26 日、10 月 9 日。
+
+// 自动化测试版。使用项目的 @testing:case 测试框架运行，前置函数与用例需处于同一会话。
+// 发布验证只需运行本文件。2.00.11 之前的 2.x 版本跳过 4 项 CFET 和日历类型检查。
+
+// closedDates 为应休市的工作日，extraDates 为额外开市日。1990.01.01 是周一。
+def mh2027Check(code, firstDay, lastDay, closedDates, extraDates, expectedCount, expectedType) {
+    try {
+        ver = split(split(version(), " ")[0], ".")
+        if (int(ver[0]) == 2 && int(ver[2]) < 11) {
+            if (code == "CFET") {
+                print("SKIP CFET " + string(firstDay) + " (requires 2.00.11 or later)")
+                return "SKIP"
+            }
+        } else {
+            calendarType = funcByName("getTradingCalendarType")
+            actualType = calendarType(code)
+            if (actualType != expectedType) {
+                return "type expected=" + expectedType + " actual=" + string(actualType)
+            }
+        }
+        days = firstDay..lastDay
+        weekdays = days[((days - 1990.01.01) % 7) < 5]
+        expected = weekdays[!(weekdays in closedDates)]
+        if (size(extraDates) > 0) {
+            expected = sort(join(expected, extraDates))
+        }
+        if (size(expected) != expectedCount) {
+            return "invalid expected calendar"
+        }
+        actual = getMarketCalendar(code, firstDay, lastDay)
+        if (size(actual) == 0) {
+            return "no trading days returned"
+        }
+        missingDays = expected[!(expected in actual)]
+        unexpectedDays = actual[!(actual in expected)]
+        if (size(missingDays) > 0 || size(unexpectedDays) > 0 || size(actual) != expectedCount) {
+            detail = "expected=" + string(expectedCount) + " actual=" + string(size(actual))
+            if (size(missingDays) > 0) {
+                detail += " missing=" + concat(string(missingDays), ",")
+            }
+            if (size(unexpectedDays) > 0) {
+                detail += " unexpected=" + concat(string(unexpectedDays), ",")
+            }
+            return detail
+        }
+        if (!all(actual == expected)) {
+            return "incorrect order or duplicates"
+        }
+        return "PASS"
+    } catch (ex) {
+        return "query error " + string(ex[1])
+    }
+}
+
+@testing:case = "test_market_holiday_AIXK_2027"
+mh2027Status = mh2027Check("AIXK", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.04 2027.01.07 2027.03.08 2027.03.15 2027.03.22 2027.03.23 2027.03.24 2027.05.03 2027.05.07 2027.05.10 2027.07.06 2027.10.25 2027.12.16, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("AIXK 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_ASEX_2027"
+mh2027Status = mh2027Check("ASEX", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.06 2027.03.15 2027.03.25 2027.03.26 2027.03.29 2027.04.30 2027.05.03 2027.06.21 2027.10.28 2027.12.24 2027.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("ASEX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_BVMF_2027"
+mh2027Status = mh2027Check("BVMF", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.08 2027.02.09 2027.03.26 2027.04.21 2027.05.27 2027.09.07 2027.10.12 2027.11.02 2027.11.15 2027.12.24 2027.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("BVMF 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CCFX_2027"
+mh2027Status = mh2027Check("CCFX", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("CCFX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CFET_2027"
+mh2027Status = mh2027Check("CFET", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, 2027.01.31 2027.02.14 2027.05.08 2027.09.26 2027.10.09, 248, "tradingDate")
+if (mh2027Status != "PASS") { print("CFET 2027 " + mh2027Status) }
+assert 1, mh2027Status in ["PASS", "SKIP"]
+
+@testing:case = "test_market_holiday_CFFEX_2027"
+mh2027Status = mh2027Check("CFFEX", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("CFFEX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CMES_2027"
+mh2027Status = mh2027Check("CMES", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.18 2027.02.15 2027.03.26 2027.05.31 2027.06.18 2027.07.05 2027.09.06 2027.11.25 2027.12.24, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("CMES 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CZCE_2027"
+mh2027Status = mh2027Check("CZCE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("CZCE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_DCE_2027"
+mh2027Status = mh2027Check("DCE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("DCE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_IEPA_2027"
+mh2027Status = mh2027Check("IEPA", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.15 2027.03.26 2027.05.24 2027.07.01 2027.08.02 2027.09.06 2027.09.30 2027.10.11 2027.11.11 2027.12.24 2027.12.27, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("IEPA 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_INE_2027"
+mh2027Status = mh2027Check("INE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("INE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SHFE_2027"
+mh2027Status = mh2027Check("SHFE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("SHFE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SSE_2027"
+mh2027Status = mh2027Check("SSE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("SSE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SZSE_2027"
+mh2027Status = mh2027Check("SZSE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("SZSE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XAMS_2027"
+mh2027Status = mh2027Check("XAMS", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29, array(DATE, 0), 258, "holidayDate")
+if (mh2027Status != "PASS") { print("XAMS 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XASX_2027"
+mh2027Status = mh2027Check("XASX", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.26 2027.03.26 2027.03.29 2027.06.14 2027.12.27 2027.12.28, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XASX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBKK_2027"
+mh2027Status = mh2027Check("XBKK", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.22 2027.04.06 2027.04.13 2027.04.14 2027.04.15 2027.05.03 2027.05.04 2027.05.20 2027.06.03 2027.07.19 2027.07.28 2027.08.12 2027.10.13 2027.10.25 2027.12.06 2027.12.10 2027.12.31, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XBKK 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOG_2027"
+mh2027Status = mh2027Check("XBOG", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.11 2027.03.22 2027.03.25 2027.03.26 2027.05.10 2027.05.31 2027.06.07 2027.07.05 2027.07.12 2027.07.20 2027.08.16 2027.10.18 2027.11.01 2027.11.15 2027.12.08, array(DATE, 0), 245, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOG 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOM_2027"
+mh2027Status = mh2027Check("XBOM", 2027.01.01, 2027.12.31, 2027.01.26 2027.03.10 2027.03.23 2027.03.26 2027.04.14 2027.04.15 2027.04.19 2027.05.17 2027.06.16, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOM 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBRU_2027"
+mh2027Status = mh2027Check("XBRU", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29, array(DATE, 0), 258, "holidayDate")
+if (mh2027Status != "PASS") { print("XBRU 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBSE_2027"
+mh2027Status = mh2027Check("XBSE", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.06 2027.01.07 2027.04.30 2027.05.03 2027.06.01 2027.06.21 2027.11.30 2027.12.01, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XBSE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUD_2027"
+mh2027Status = mh2027Check("XBUD", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.15 2027.03.26 2027.03.29 2027.05.17 2027.08.20 2027.11.01 2027.12.24 2027.12.31, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUD 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUE_2027"
+mh2027Status = mh2027Check("XBUE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.08 2027.02.09 2027.03.24 2027.03.26 2027.04.02 2027.05.25 2027.06.21 2027.07.09 2027.08.16 2027.10.11 2027.12.08, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCBF_2027"
+mh2027Status = mh2027Check("XCBF", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.18 2027.02.15 2027.03.26 2027.05.31 2027.06.18 2027.07.05 2027.09.06 2027.11.25 2027.12.24, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XCBF 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCSE_2027"
+mh2027Status = mh2027Check("XCSE", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.25 2027.03.26 2027.03.29 2027.05.06 2027.05.07 2027.05.17 2027.12.24 2027.12.31, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XCSE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDCE_2027"
+mh2027Status = mh2027Check("XDCE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XDCE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDUB_2027"
+mh2027Status = mh2027Check("XDUB", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29 2027.05.03 2027.12.27 2027.12.28, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XDUB 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XETR_2027"
+mh2027Status = mh2027Check("XETR", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29 2027.12.24 2027.12.31, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XETR 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XFRA_2027"
+mh2027Status = mh2027Check("XFRA", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29 2027.12.24 2027.12.31, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XFRA 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHEL_2027"
+mh2027Status = mh2027Check("XHEL", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.06 2027.03.26 2027.03.29 2027.05.06 2027.06.25 2027.12.06 2027.12.24 2027.12.31, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XHEL 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHKG_2027"
+mh2027Status = mh2027Check("XHKG", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.08 2027.02.09 2027.03.26 2027.03.29 2027.04.05 2027.05.13 2027.06.09 2027.07.01 2027.09.16 2027.10.01 2027.10.08 2027.12.27, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XHKG 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XICE_2027"
+mh2027Status = mh2027Check("XICE", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.25 2027.03.26 2027.03.29 2027.04.22 2027.05.06 2027.05.17 2027.06.17 2027.08.02 2027.12.24 2027.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XICE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIDX_2027"
+mh2027Status = mh2027Check("XIDX", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.05 2027.02.05 2027.03.08 2027.03.09 2027.03.10 2027.03.11 2027.03.12 2027.03.15 2027.03.25 2027.03.26 2027.05.06 2027.05.17 2027.05.18 2027.05.19 2027.05.20 2027.06.01 2027.08.17 2027.12.24 2027.12.31, array(DATE, 0), 241, "holidayDate")
+if (mh2027Status != "PASS") { print("XIDX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XINE_2027"
+mh2027Status = mh2027Check("XINE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XINE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIST_2027"
+mh2027Status = mh2027Check("XIST", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.09 2027.03.10 2027.03.11 2027.04.23 2027.05.17 2027.05.18 2027.05.19 2027.07.15 2027.08.30 2027.10.29, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XIST 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XJSE_2027"
+mh2027Status = mh2027Check("XJSE", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.22 2027.03.26 2027.03.29 2027.04.27 2027.06.16 2027.08.09 2027.09.24 2027.12.16 2027.12.27, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XJSE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKAR_2027"
+mh2027Status = mh2027Check("XKAR", 2027.01.01, 2027.12.31, 2027.02.05 2027.03.05 2027.03.10 2027.03.11 2027.03.12 2027.03.23 2027.05.17 2027.05.18 2027.05.19 2027.05.28 2027.06.14 2027.06.15 2027.11.09, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XKAR 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKLS_2027"
+mh2027Status = mh2027Check("XKLS", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.22 2027.02.01 2027.02.08 2027.02.24 2027.03.10 2027.03.11 2027.05.17 2027.05.20 2027.06.07 2027.06.08 2027.08.16 2027.08.31 2027.09.16 2027.10.28, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XKLS 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKRX_2027"
+mh2027Status = mh2027Check("XKRX", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.08 2027.02.09 2027.03.01 2027.05.03 2027.05.05 2027.05.13 2027.07.19 2027.08.16 2027.09.14 2027.09.15 2027.09.16 2027.10.04 2027.10.11 2027.12.27 2027.12.31, array(DATE, 0), 245, "holidayDate")
+if (mh2027Status != "PASS") { print("XKRX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIM_2027"
+mh2027Status = mh2027Check("XLIM", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.25 2027.03.26 2027.06.07 2027.06.29 2027.07.23 2027.07.28 2027.07.29 2027.08.06 2027.08.30 2027.10.08 2027.11.01 2027.12.08 2027.12.09, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIM 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIS_2027"
+mh2027Status = mh2027Check("XLIS", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29, array(DATE, 0), 258, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIS 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLON_2027"
+mh2027Status = mh2027Check("XLON", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29 2027.05.03 2027.05.31 2027.08.30 2027.12.27 2027.12.28, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XLON 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMAD_2027"
+mh2027Status = mh2027Check("XMAD", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29, array(DATE, 0), 258, "holidayDate")
+if (mh2027Status != "PASS") { print("XMAD 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMEX_2027"
+mh2027Status = mh2027Check("XMEX", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.01 2027.03.15 2027.03.25 2027.03.26 2027.09.16 2027.11.02 2027.11.15, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XMEX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMIL_2027"
+mh2027Status = mh2027Check("XMIL", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29, array(DATE, 0), 258, "holidayDate")
+if (mh2027Status != "PASS") { print("XMIL 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMOS_2027"
+mh2027Status = mh2027Check("XMOS", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.07 2027.02.23 2027.03.08 2027.11.04 2027.12.31, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XMOS 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNYS_2027"
+mh2027Status = mh2027Check("XNYS", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.18 2027.02.15 2027.03.26 2027.05.31 2027.06.18 2027.07.05 2027.09.06 2027.11.25 2027.12.24, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XNYS 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNZE_2027"
+mh2027Status = mh2027Check("XNZE", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.04 2027.02.08 2027.03.26 2027.03.29 2027.04.26 2027.06.07 2027.06.25 2027.10.25 2027.12.27 2027.12.28, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XNZE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XOSL_2027"
+mh2027Status = mh2027Check("XOSL", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.25 2027.03.26 2027.03.29 2027.05.06 2027.05.17 2027.12.24 2027.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XOSL 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPAR_2027"
+mh2027Status = mh2027Check("XPAR", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29, array(DATE, 0), 258, "holidayDate")
+if (mh2027Status != "PASS") { print("XPAR 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPHS_2027"
+mh2027Status = mh2027Check("XPHS", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.09 2027.03.25 2027.03.26 2027.04.09 2027.08.30 2027.11.01 2027.11.02 2027.11.30 2027.12.08 2027.12.24 2027.12.30 2027.12.31, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XPHS 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPRA_2027"
+mh2027Status = mh2027Check("XPRA", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29 2027.07.05 2027.07.06 2027.09.28 2027.10.28 2027.11.17 2027.12.24 2027.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XPRA 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSAU_2027"
+mh2027Status = mh2027Check("XSAU", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.08 2027.01.15 2027.01.22 2027.01.29 2027.02.05 2027.02.12 2027.02.19 2027.02.22 2027.02.26 2027.03.05 2027.03.08 2027.03.09 2027.03.10 2027.03.11 2027.03.12 2027.03.19 2027.03.26 2027.04.02 2027.04.09 2027.04.16 2027.04.23 2027.04.30 2027.05.07 2027.05.14 2027.05.17 2027.05.18 2027.05.19 2027.05.20 2027.05.21 2027.05.28 2027.06.04 2027.06.11 2027.06.18 2027.06.25 2027.07.02 2027.07.09 2027.07.16 2027.07.23 2027.07.30 2027.08.06 2027.08.13 2027.08.20 2027.08.27 2027.09.03 2027.09.10 2027.09.17 2027.09.23 2027.09.24 2027.10.01 2027.10.08 2027.10.15 2027.10.22 2027.10.29 2027.11.05 2027.11.12 2027.11.19 2027.11.26 2027.12.03 2027.12.10 2027.12.17 2027.12.24 2027.12.31, array(DATE, 0), 198, "holidayDate")
+if (mh2027Status != "PASS") { print("XSAU 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSES_2027"
+mh2027Status = mh2027Check("XSES", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.08 2027.03.10 2027.03.26 2027.05.17 2027.05.20 2027.08.09 2027.10.28, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XSES 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGE_2027"
+mh2027Status = mh2027Check("XSGE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGO_2027"
+mh2027Status = mh2027Check("XSGO", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.05.21 2027.06.21 2027.06.28 2027.07.16 2027.09.17 2027.10.11 2027.11.01 2027.12.08 2027.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGO 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHE_2027"
+mh2027Status = mh2027Check("XSHE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHG_2027"
+mh2027Status = mh2027Check("XSHG", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHG 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSTO_2027"
+mh2027Status = mh2027Check("XSTO", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.06 2027.03.26 2027.03.29 2027.05.06 2027.06.25 2027.12.24 2027.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XSTO 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSWX_2027"
+mh2027Status = mh2027Check("XSWX", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29 2027.05.06 2027.05.17 2027.12.24 2027.12.31, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XSWX 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAE_2027"
+mh2027Status = mh2027Check("XTAE", 2027.01.01, 2027.12.31, 2027.03.23 2027.04.21 2027.04.22 2027.04.27 2027.04.28 2027.05.11 2027.05.12 2027.06.10 2027.06.11 2027.08.12 2027.10.01 2027.10.08 2027.10.11 2027.10.15 2027.10.22, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAI_2027"
+mh2027Status = mh2027Check("XTAI", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.02 2027.02.03 2027.02.04 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.03.01 2027.04.05 2027.04.06 2027.04.30 2027.06.09 2027.09.15 2027.09.28 2027.10.11 2027.10.25 2027.12.24 2027.12.31, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAI 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTKS_2027"
+mh2027Status = mh2027Check("XTKS", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.11 2027.02.11 2027.02.23 2027.03.22 2027.04.29 2027.05.03 2027.05.04 2027.05.05 2027.07.19 2027.08.11 2027.09.20 2027.09.23 2027.10.11 2027.11.03 2027.11.23 2027.12.31, array(DATE, 0), 244, "holidayDate")
+if (mh2027Status != "PASS") { print("XTKS 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTSE_2027"
+mh2027Status = mh2027Check("XTSE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.15 2027.03.26 2027.05.24 2027.07.01 2027.08.02 2027.09.06 2027.10.11 2027.12.27 2027.12.28, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XTSE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWAR_2027"
+mh2027Status = mh2027Check("XWAR", 2027.01.01, 2027.12.31, 2027.01.01 2027.01.06 2027.03.26 2027.03.29 2027.05.03 2027.05.27 2027.11.01 2027.11.11 2027.12.24 2027.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XWAR 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWBO_2027"
+mh2027Status = mh2027Check("XWBO", 2027.01.01, 2027.12.31, 2027.01.01 2027.03.26 2027.03.29 2027.10.26 2027.12.24 2027.12.31, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XWBO 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XZCE_2027"
+mh2027Status = mh2027Check("XZCE", 2027.01.01, 2027.12.31, 2027.01.01 2027.02.05 2027.02.08 2027.02.09 2027.02.10 2027.02.11 2027.02.12 2027.04.05 2027.05.03 2027.05.04 2027.05.05 2027.06.09 2027.09.15 2027.10.01 2027.10.04 2027.10.05 2027.10.06 2027.10.07, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XZCE 2027 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_AIXK_has_2024"
+mh2027Status = mh2027Check("AIXK", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.02 2024.03.08 2024.03.21 2024.03.22 2024.03.25 2024.05.01 2024.05.07 2024.05.09 2024.07.08 2024.08.30 2024.10.24 2024.10.25 2024.12.16, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("AIXK 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_ASEX_has_2024"
+mh2027Status = mh2027Check("ASEX", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.18 2024.03.25 2024.03.29 2024.04.01 2024.05.01 2024.05.03 2024.05.06 2024.06.24 2024.08.15 2024.10.28 2024.12.24 2024.12.25 2024.12.26, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("ASEX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_BVMF_has_2024"
+mh2027Status = mh2027Check("BVMF", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.12 2024.02.13 2024.03.29 2024.05.01 2024.05.30 2024.11.15 2024.12.24 2024.12.25 2024.12.31, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("BVMF 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CCFX_has_2024"
+mh2027Status = mh2027Check("CCFX", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("CCFX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CFET_has_2024"
+mh2027Status = mh2027Check("CFET", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, 2024.02.04 2024.02.18 2024.04.07 2024.04.28 2024.05.11 2024.09.14 2024.09.29 2024.10.12, 251, "tradingDate")
+if (mh2027Status != "PASS") { print("CFET 2024 " + mh2027Status) }
+assert 1, mh2027Status in ["PASS", "SKIP"]
+
+@testing:case = "test_market_holiday_CFFEX_has_2024"
+mh2027Status = mh2027Check("CFFEX", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("CFFEX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CMES_has_2024"
+mh2027Status = mh2027Check("CMES", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.15 2024.02.19 2024.03.29 2024.05.27 2024.06.19 2024.07.04 2024.09.02 2024.11.28 2024.12.25, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("CMES 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CZCE_has_2024"
+mh2027Status = mh2027Check("CZCE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("CZCE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_DCE_has_2024"
+mh2027Status = mh2027Check("DCE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("DCE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_IEPA_has_2024"
+mh2027Status = mh2027Check("IEPA", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.19 2024.03.29 2024.05.20 2024.07.01 2024.08.05 2024.09.02 2024.09.30 2024.10.14 2024.11.11 2024.12.25 2024.12.26, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("IEPA 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_INE_has_2024"
+mh2027Status = mh2027Check("INE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("INE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SHFE_has_2024"
+mh2027Status = mh2027Check("SHFE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("SHFE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SSE_has_2024"
+mh2027Status = mh2027Check("SSE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("SSE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SZSE_has_2024"
+mh2027Status = mh2027Check("SZSE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("SZSE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XAMS_has_2024"
+mh2027Status = mh2027Check("XAMS", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.25 2024.12.26, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XAMS 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XASX_has_2024"
+mh2027Status = mh2027Check("XASX", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.12.25 2024.12.26, array(DATE, 0), 257, "holidayDate")
+if (mh2027Status != "PASS") { print("XASX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBKK_has_2024"
+mh2027Status = mh2027Check("XBKK", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.26 2024.04.08 2024.04.15 2024.04.16 2024.05.01 2024.05.06 2024.05.22 2024.06.03 2024.07.22 2024.07.29 2024.08.12 2024.10.14 2024.10.23 2024.12.05 2024.12.10 2024.12.31, array(DATE, 0), 245, "holidayDate")
+if (mh2027Status != "PASS") { print("XBKK 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOG_has_2024"
+mh2027Status = mh2027Check("XBOG", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.08 2024.03.25 2024.03.28 2024.03.29 2024.05.01 2024.05.13 2024.06.03 2024.06.10 2024.07.01 2024.08.07 2024.08.19 2024.10.14 2024.11.04 2024.11.11 2024.12.25, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOG 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOM_has_2024"
+mh2027Status = mh2027Check("XBOM", 2024.01.01, 2024.12.31, 2024.01.26 2024.03.08 2024.03.25 2024.03.29 2024.04.10 2024.04.17 2024.06.17 2024.07.15 2024.08.15 2024.08.26 2024.09.16 2024.10.03 2024.11.01 2024.11.15 2024.12.25, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOM 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBRU_has_2024"
+mh2027Status = mh2027Check("XBRU", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.25 2024.12.26, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XBRU 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBSE_has_2024"
+mh2027Status = mh2027Check("XBSE", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.02 2024.01.24 2024.05.01 2024.05.03 2024.05.06 2024.06.24 2024.08.15 2024.12.25 2024.12.26, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XBSE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUD_has_2024"
+mh2027Status = mh2027Check("XBUD", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.15 2024.03.29 2024.04.01 2024.05.01 2024.05.20 2024.08.19 2024.08.20 2024.10.23 2024.11.01 2024.12.24 2024.12.25 2024.12.26 2024.12.27 2024.12.31, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUD 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUE_has_2024"
+mh2027Status = mh2027Check("XBUE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.12 2024.02.13 2024.03.28 2024.03.29 2024.04.02 2024.05.01 2024.06.17 2024.06.20 2024.07.09 2024.08.19 2024.10.14 2024.11.18 2024.12.25, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCBF_has_2024"
+mh2027Status = mh2027Check("XCBF", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.15 2024.02.19 2024.03.29 2024.05.27 2024.06.19 2024.07.04 2024.09.02 2024.11.28 2024.12.25, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XCBF 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCSE_has_2024"
+mh2027Status = mh2027Check("XCSE", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.28 2024.03.29 2024.04.01 2024.05.09 2024.05.10 2024.05.20 2024.06.05 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XCSE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDCE_has_2024"
+mh2027Status = mh2027Check("XDCE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XDCE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDUB_has_2024"
+mh2027Status = mh2027Check("XDUB", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.05.06 2024.12.25 2024.12.26, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XDUB 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XETR_has_2024"
+mh2027Status = mh2027Check("XETR", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XETR 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XFRA_has_2024"
+mh2027Status = mh2027Check("XFRA", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XFRA 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHEL_has_2024"
+mh2027Status = mh2027Check("XHEL", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.05.09 2024.06.21 2024.12.06 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XHEL 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHKG_has_2024"
+mh2027Status = mh2027Check("XHKG", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.12 2024.02.13 2024.03.29 2024.04.01 2024.04.04 2024.05.01 2024.05.15 2024.06.10 2024.07.01 2024.09.06 2024.09.18 2024.10.01 2024.10.11 2024.12.25 2024.12.26, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XHKG 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XICE_has_2024"
+mh2027Status = mh2027Check("XICE", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.28 2024.03.29 2024.04.01 2024.04.25 2024.05.01 2024.05.09 2024.05.20 2024.06.17 2024.08.05 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XICE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIDX_has_2024"
+mh2027Status = mh2027Check("XIDX", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.08 2024.02.09 2024.03.11 2024.03.12 2024.03.29 2024.04.08 2024.04.09 2024.04.10 2024.04.11 2024.04.12 2024.04.15 2024.05.01 2024.05.09 2024.05.10 2024.05.23 2024.05.24 2024.06.17 2024.06.18 2024.09.16 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 239, "holidayDate")
+if (mh2027Status != "PASS") { print("XIDX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XINE_has_2024"
+mh2027Status = mh2027Check("XINE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XINE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIST_has_2024"
+mh2027Status = mh2027Check("XIST", 2024.01.01, 2024.12.31, 2024.01.01 2024.04.10 2024.04.11 2024.04.12 2024.04.23 2024.05.01 2024.06.17 2024.06.18 2024.06.19 2024.07.15 2024.08.30 2024.10.29, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XIST 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XJSE_has_2024"
+mh2027Status = mh2027Check("XJSE", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.21 2024.03.29 2024.04.01 2024.05.01 2024.06.17 2024.08.09 2024.09.24 2024.12.16 2024.12.25 2024.12.26, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XJSE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKAR_has_2024"
+mh2027Status = mh2027Check("XKAR", 2024.01.01, 2024.12.31, 2024.02.05 2024.05.01 2024.08.14 2024.09.16 2024.12.25, array(DATE, 0), 257, "holidayDate")
+if (mh2027Status != "PASS") { print("XKAR 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKLS_has_2024"
+mh2027Status = mh2027Check("XKLS", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.25 2024.02.01 2024.02.12 2024.03.28 2024.04.10 2024.04.11 2024.05.01 2024.05.22 2024.06.03 2024.06.17 2024.07.08 2024.09.16 2024.09.17 2024.10.31 2024.12.25, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XKLS 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKRX_has_2024"
+mh2027Status = mh2027Check("XKRX", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.03.01 2024.05.01 2024.05.06 2024.05.15 2024.06.06 2024.08.15 2024.09.16 2024.09.17 2024.09.18 2024.10.03 2024.10.09 2024.12.25 2024.12.31, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XKRX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIM_has_2024"
+mh2027Status = mh2027Check("XLIM", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.28 2024.03.29 2024.05.01 2024.07.29 2024.08.30 2024.10.08 2024.11.01 2024.12.25, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIM 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIS_has_2024"
+mh2027Status = mh2027Check("XLIS", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.25 2024.12.26, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIS 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLON_has_2024"
+mh2027Status = mh2027Check("XLON", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.06 2024.05.27 2024.08.26 2024.12.25 2024.12.26, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XLON 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMAD_has_2024"
+mh2027Status = mh2027Check("XMAD", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.25 2024.12.26, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XMAD 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMEX_has_2024"
+mh2027Status = mh2027Check("XMEX", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.05 2024.03.18 2024.05.01 2024.09.16 2024.11.18 2024.12.25, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XMEX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMIL_has_2024"
+mh2027Status = mh2027Check("XMIL", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.08.15 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XMIL 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMOS_has_2024"
+mh2027Status = mh2027Check("XMOS", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.02 2024.02.23 2024.03.08 2024.05.01 2024.05.09 2024.06.12 2024.11.04, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XMOS 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNYS_has_2024"
+mh2027Status = mh2027Check("XNYS", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.15 2024.02.19 2024.03.29 2024.05.27 2024.06.19 2024.07.04 2024.09.02 2024.11.28 2024.12.25, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XNYS 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNZE_has_2024"
+mh2027Status = mh2027Check("XNZE", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.02 2024.02.06 2024.03.29 2024.04.01 2024.04.25 2024.06.03 2024.06.28 2024.10.28 2024.12.25 2024.12.26, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XNZE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XOSL_has_2024"
+mh2027Status = mh2027Check("XOSL", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.28 2024.03.29 2024.04.01 2024.05.01 2024.05.09 2024.05.17 2024.05.20 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XOSL 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPAR_has_2024"
+mh2027Status = mh2027Check("XPAR", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.25 2024.12.26, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XPAR 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPHS_has_2024"
+mh2027Status = mh2027Check("XPHS", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.28 2024.03.29 2024.04.09 2024.05.01 2024.06.12 2024.08.21 2024.08.26 2024.11.01 2024.12.24 2024.12.25 2024.12.30 2024.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XPHS 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPRA_has_2024"
+mh2027Status = mh2027Check("XPRA", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.07.05 2024.10.28 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XPRA 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSAU_has_2024"
+mh2027Status = mh2027Check("XSAU", 2024.01.01, 2024.12.31, 2024.02.22 2024.04.10 2024.04.11 2024.06.10 2024.06.11 2024.06.12 2024.06.13 2024.09.23, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XSAU 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSES_has_2024"
+mh2027Status = mh2027Check("XSES", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.12 2024.03.29 2024.04.10 2024.05.01 2024.05.22 2024.06.17 2024.08.09 2024.10.31 2024.12.25, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XSES 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGE_has_2024"
+mh2027Status = mh2027Check("XSGE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGO_has_2024"
+mh2027Status = mh2027Check("XSGO", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.05.01 2024.05.21 2024.07.16 2024.08.15 2024.09.18 2024.09.19 2024.09.20 2024.10.31 2024.11.01 2024.12.25, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGO 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHE_has_2024"
+mh2027Status = mh2027Check("XSHE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHG_has_2024"
+mh2027Status = mh2027Check("XSHG", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHG 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSTO_has_2024"
+mh2027Status = mh2027Check("XSTO", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.05.09 2024.06.06 2024.06.21 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XSTO 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSWX_has_2024"
+mh2027Status = mh2027Check("XSWX", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.02 2024.03.29 2024.04.01 2024.05.01 2024.05.09 2024.05.20 2024.08.01 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XSWX 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAE_has_2024"
+mh2027Status = mh2027Check("XTAE", 2024.01.01, 2024.12.31, 2024.01.05 2024.01.12 2024.01.19 2024.01.26 2024.01.30 2024.02.02 2024.02.09 2024.02.16 2024.02.23 2024.03.01 2024.03.08 2024.03.15 2024.03.22 2024.03.29 2024.04.05 2024.04.12 2024.04.19 2024.04.22 2024.04.23 2024.04.26 2024.04.29 2024.05.03 2024.05.10 2024.05.13 2024.05.14 2024.05.17 2024.05.24 2024.05.31 2024.06.07 2024.06.11 2024.06.12 2024.06.14 2024.06.21 2024.06.28 2024.07.05 2024.07.12 2024.07.19 2024.07.26 2024.08.02 2024.08.09 2024.08.13 2024.08.16 2024.08.23 2024.08.30 2024.09.06 2024.09.13 2024.09.20 2024.09.27 2024.10.02 2024.10.03 2024.10.04 2024.10.11 2024.10.16 2024.10.17 2024.10.18 2024.10.23 2024.10.24 2024.10.25 2024.11.01 2024.11.08 2024.11.15 2024.11.22 2024.11.29 2024.12.06 2024.12.13 2024.12.20 2024.12.27, array(DATE, 0), 195, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAI_has_2024"
+mh2027Status = mh2027Check("XTAI", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.06 2024.02.07 2024.02.08 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.28 2024.04.04 2024.04.05 2024.05.01 2024.06.10 2024.09.17 2024.10.10, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAI 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTKS_has_2024"
+mh2027Status = mh2027Check("XTKS", 2024.01.01, 2024.12.31, 2024.01.01 2024.01.02 2024.01.03 2024.01.08 2024.02.12 2024.02.23 2024.03.20 2024.04.29 2024.05.03 2024.05.06 2024.07.15 2024.08.12 2024.09.16 2024.09.23 2024.10.14 2024.11.04 2024.12.31, array(DATE, 0), 245, "holidayDate")
+if (mh2027Status != "PASS") { print("XTKS 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTSE_has_2024"
+mh2027Status = mh2027Check("XTSE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.19 2024.03.29 2024.05.20 2024.07.01 2024.08.05 2024.09.02 2024.10.14 2024.12.25 2024.12.26, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XTSE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWAR_has_2024"
+mh2027Status = mh2027Check("XWAR", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.05.03 2024.05.30 2024.08.15 2024.11.01 2024.11.11 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XWAR 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWBO_has_2024"
+mh2027Status = mh2027Check("XWBO", 2024.01.01, 2024.12.31, 2024.01.01 2024.03.29 2024.04.01 2024.05.01 2024.12.24 2024.12.25 2024.12.26 2024.12.31, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XWBO 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XZCE_has_2024"
+mh2027Status = mh2027Check("XZCE", 2024.01.01, 2024.12.31, 2024.01.01 2024.02.09 2024.02.12 2024.02.13 2024.02.14 2024.02.15 2024.02.16 2024.04.04 2024.04.05 2024.05.01 2024.05.02 2024.05.03 2024.06.10 2024.09.16 2024.09.17 2024.10.01 2024.10.02 2024.10.03 2024.10.04 2024.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XZCE 2024 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_AIXK_has_2025"
+mh2027Status = mh2027Check("AIXK", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.02 2025.01.07 2025.03.10 2025.03.21 2025.03.24 2025.03.25 2025.05.01 2025.05.07 2025.05.09 2025.06.06 2025.07.07 2025.09.01 2025.12.16 2025.12.17, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("AIXK 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_ASEX_has_2025"
+mh2027Status = mh2027Check("ASEX", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.06 2025.03.03 2025.03.25 2025.04.18 2025.04.21 2025.05.01 2025.06.09 2025.08.15 2025.10.28 2025.12.24 2025.12.25 2025.12.26, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("ASEX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_BVMF_has_2025"
+mh2027Status = mh2027Check("BVMF", 2025.01.01, 2025.12.31, 2025.01.01 2025.03.03 2025.03.04 2025.04.18 2025.04.21 2025.05.01 2025.06.19 2025.11.20 2025.12.24 2025.12.25 2025.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("BVMF 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CCFX_has_2025"
+mh2027Status = mh2027Check("CCFX", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("CCFX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CFET_has_2025"
+mh2027Status = mh2027Check("CFET", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, 2025.01.26 2025.02.08 2025.04.27 2025.09.28 2025.10.11, 248, "tradingDate")
+if (mh2027Status != "PASS") { print("CFET 2025 " + mh2027Status) }
+assert 1, mh2027Status in ["PASS", "SKIP"]
+
+@testing:case = "test_market_holiday_CFFEX_has_2025"
+mh2027Status = mh2027Check("CFFEX", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("CFFEX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CMES_has_2025"
+mh2027Status = mh2027Check("CMES", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.20 2025.02.17 2025.04.18 2025.05.26 2025.06.19 2025.07.04 2025.09.01 2025.11.27 2025.12.25, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("CMES 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CZCE_has_2025"
+mh2027Status = mh2027Check("CZCE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("CZCE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_DCE_has_2025"
+mh2027Status = mh2027Check("DCE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("DCE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_IEPA_has_2025"
+mh2027Status = mh2027Check("IEPA", 2025.01.01, 2025.12.31, 2025.01.01 2025.02.17 2025.04.18 2025.05.19 2025.07.01 2025.08.04 2025.09.01 2025.09.30 2025.10.13 2025.11.11 2025.12.25 2025.12.26, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("IEPA 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_INE_has_2025"
+mh2027Status = mh2027Check("INE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("INE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SHFE_has_2025"
+mh2027Status = mh2027Check("SHFE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("SHFE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SSE_has_2025"
+mh2027Status = mh2027Check("SSE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("SSE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SZSE_has_2025"
+mh2027Status = mh2027Check("SZSE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("SZSE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XAMS_has_2025"
+mh2027Status = mh2027Check("XAMS", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.12.25 2025.12.26, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XAMS 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XASX_has_2025"
+mh2027Status = mh2027Check("XASX", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.27 2025.04.18 2025.04.21 2025.04.25 2025.06.09 2025.12.25 2025.12.26, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XASX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBKK_has_2025"
+mh2027Status = mh2027Check("XBKK", 2025.01.01, 2025.12.31, 2025.01.01 2025.02.12 2025.04.07 2025.04.14 2025.04.15 2025.05.01 2025.05.05 2025.05.12 2025.06.03 2025.07.10 2025.07.28 2025.08.12 2025.10.13 2025.10.23 2025.12.05 2025.12.10 2025.12.31, array(DATE, 0), 244, "holidayDate")
+if (mh2027Status != "PASS") { print("XBKK 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOG_has_2025"
+mh2027Status = mh2027Check("XBOG", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.06 2025.03.24 2025.04.17 2025.04.18 2025.05.01 2025.06.02 2025.06.23 2025.06.30 2025.08.07 2025.08.18 2025.10.13 2025.11.03 2025.11.17 2025.12.08 2025.12.25, array(DATE, 0), 245, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOG 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOM_has_2025"
+mh2027Status = mh2027Check("XBOM", 2025.01.01, 2025.12.31, 2025.02.26 2025.03.14 2025.03.31 2025.04.10 2025.04.15 2025.04.18 2025.08.15 2025.09.05 2025.10.02 2025.10.20 2025.11.05 2025.12.25, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOM 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBRU_has_2025"
+mh2027Status = mh2027Check("XBRU", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.12.25 2025.12.26, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XBRU 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBSE_has_2025"
+mh2027Status = mh2027Check("XBSE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.02 2025.01.07 2025.01.24 2025.04.18 2025.04.21 2025.05.01 2025.06.09 2025.08.15 2025.12.01 2025.12.25 2025.12.26, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XBSE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUD_has_2025"
+mh2027Status = mh2027Check("XBUD", 2025.01.01, 2025.12.31, 2025.04.18 2025.04.21 2025.05.01 2025.05.02 2025.06.09 2025.08.20 2025.10.23 2025.10.24 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUD 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUE_has_2025"
+mh2027Status = mh2027Check("XBUE", 2025.01.01, 2025.12.31, array(DATE, 0), array(DATE, 0), 261, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCBF_has_2025"
+mh2027Status = mh2027Check("XCBF", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.20 2025.02.17 2025.04.18 2025.05.26 2025.06.19 2025.07.04 2025.09.01 2025.11.27 2025.11.28 2025.12.24 2025.12.25, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XCBF 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCSE_has_2025"
+mh2027Status = mh2027Check("XCSE", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.17 2025.04.18 2025.04.21 2025.05.29 2025.05.30 2025.06.05 2025.06.09 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XCSE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDCE_has_2025"
+mh2027Status = mh2027Check("XDCE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XDCE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDUB_has_2025"
+mh2027Status = mh2027Check("XDUB", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.05.05 2025.12.25 2025.12.26, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XDUB 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XETR_has_2025"
+mh2027Status = mh2027Check("XETR", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XETR 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XFRA_has_2025"
+mh2027Status = mh2027Check("XFRA", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XFRA 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHEL_has_2025"
+mh2027Status = mh2027Check("XHEL", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.06 2025.04.18 2025.04.21 2025.05.01 2025.05.29 2025.06.20 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XHEL 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHKG_has_2025"
+mh2027Status = mh2027Check("XHKG", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.29 2025.01.30 2025.01.31 2025.04.04 2025.04.18 2025.04.21 2025.05.01 2025.05.05 2025.07.01 2025.10.01 2025.10.07 2025.10.29 2025.12.25 2025.12.26, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XHKG 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XICE_has_2025"
+mh2027Status = mh2027Check("XICE", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.17 2025.04.18 2025.04.21 2025.04.24 2025.05.01 2025.05.29 2025.06.09 2025.06.17 2025.08.04 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("XICE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIDX_has_2025"
+mh2027Status = mh2027Check("XIDX", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.27 2025.01.28 2025.01.29 2025.03.28 2025.03.31 2025.04.01 2025.04.02 2025.04.03 2025.04.04 2025.04.07 2025.04.18 2025.05.01 2025.05.12 2025.05.13 2025.05.29 2025.05.30 2025.06.06 2025.06.09 2025.06.27 2025.09.05 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 237, "holidayDate")
+if (mh2027Status != "PASS") { print("XIDX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XINE_has_2025"
+mh2027Status = mh2027Check("XINE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XINE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIST_has_2025"
+mh2027Status = mh2027Check("XIST", 2025.01.01, 2025.12.31, 2025.01.01 2025.03.31 2025.04.01 2025.04.23 2025.05.01 2025.05.19 2025.06.06 2025.06.09 2025.07.15 2025.10.29, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XIST 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XJSE_has_2025"
+mh2027Status = mh2027Check("XJSE", 2025.01.01, 2025.12.31, 2025.01.01 2025.03.21 2025.04.18 2025.04.21 2025.04.28 2025.05.01 2025.06.16 2025.09.24 2025.12.16 2025.12.25 2025.12.26, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XJSE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKAR_has_2025"
+mh2027Status = mh2027Check("XKAR", 2025.01.01, 2025.12.31, 2025.02.05 2025.03.31 2025.04.01 2025.04.02 2025.05.01 2025.06.09 2025.06.10 2025.08.14 2025.09.04 2025.09.05, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XKAR 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKLS_has_2025"
+mh2027Status = mh2027Check("XKLS", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.29 2025.01.30 2025.02.11 2025.03.18 2025.03.31 2025.04.01 2025.05.01 2025.05.12 2025.05.30 2025.06.02 2025.06.27 2025.09.05 2025.09.16 2025.10.20 2025.12.25, array(DATE, 0), 245, "holidayDate")
+if (mh2027Status != "PASS") { print("XKLS 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKRX_has_2025"
+mh2027Status = mh2027Check("XKRX", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.03.03 2025.05.01 2025.05.05 2025.05.06 2025.06.06 2025.08.15 2025.10.03 2025.10.06 2025.10.07 2025.10.08 2025.10.09 2025.12.25 2025.12.31, array(DATE, 0), 244, "holidayDate")
+if (mh2027Status != "PASS") { print("XKRX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIM_has_2025"
+mh2027Status = mh2027Check("XLIM", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.17 2025.04.18 2025.05.01 2025.07.23 2025.07.28 2025.07.29 2025.08.06 2025.10.08 2025.12.08 2025.12.09 2025.12.25, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIM 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIS_has_2025"
+mh2027Status = mh2027Check("XLIS", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.12.25 2025.12.26, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIS 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLON_has_2025"
+mh2027Status = mh2027Check("XLON", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.05 2025.05.26 2025.08.25 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XLON 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMAD_has_2025"
+mh2027Status = mh2027Check("XMAD", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.08.15 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XMAD 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMEX_has_2025"
+mh2027Status = mh2027Check("XMEX", 2025.01.01, 2025.12.31, 2025.01.01 2025.02.03 2025.03.17 2025.05.01 2025.09.16 2025.11.17 2025.12.25, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XMEX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMIL_has_2025"
+mh2027Status = mh2027Check("XMIL", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.08.15 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XMIL 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMOS_has_2025"
+mh2027Status = mh2027Check("XMOS", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.02 2025.01.07 2025.05.01 2025.05.09 2025.06.12 2025.11.04 2025.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XMOS 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNYS_has_2025"
+mh2027Status = mh2027Check("XNYS", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.20 2025.02.17 2025.04.18 2025.05.26 2025.06.19 2025.07.04 2025.09.01 2025.11.27 2025.12.25, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XNYS 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNZE_has_2025"
+mh2027Status = mh2027Check("XNZE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.02 2025.02.06 2025.04.18 2025.04.21 2025.04.25 2025.06.02 2025.06.20 2025.10.27 2025.12.25 2025.12.26, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XNZE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XOSL_has_2025"
+mh2027Status = mh2027Check("XOSL", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.17 2025.04.18 2025.04.21 2025.05.01 2025.05.29 2025.06.09 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XOSL 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPAR_has_2025"
+mh2027Status = mh2027Check("XPAR", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.12.25 2025.12.26, array(DATE, 0), 255, "holidayDate")
+if (mh2027Status != "PASS") { print("XPAR 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPHS_has_2025"
+mh2027Status = mh2027Check("XPHS", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.29 2025.04.09 2025.04.17 2025.04.18 2025.05.01 2025.06.12 2025.08.21 2025.08.25 2025.10.31 2025.12.08 2025.12.24 2025.12.25 2025.12.30 2025.12.31, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XPHS 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPRA_has_2025"
+mh2027Status = mh2027Check("XPRA", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.05.08 2025.10.28 2025.11.17 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XPRA 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSAU_has_2025"
+mh2027Status = mh2027Check("XSAU", 2025.01.01, 2025.12.31, 2025.03.31 2025.04.01 2025.04.02 2025.04.03 2025.06.02 2025.06.03 2025.06.04 2025.09.23, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XSAU 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSES_has_2025"
+mh2027Status = mh2027Check("XSES", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.29 2025.01.30 2025.03.31 2025.04.18 2025.05.01 2025.05.12 2025.10.20 2025.12.25, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XSES 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGE_has_2025"
+mh2027Status = mh2027Check("XSGE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGO_has_2025"
+mh2027Status = mh2027Check("XSGO", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.05.01 2025.05.21 2025.06.20 2025.07.16 2025.08.15 2025.09.18 2025.09.19 2025.10.31 2025.12.08 2025.12.25, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGO 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHE_has_2025"
+mh2027Status = mh2027Check("XSHE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHG_has_2025"
+mh2027Status = mh2027Check("XSHG", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHG 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSTO_has_2025"
+mh2027Status = mh2027Check("XSTO", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.06 2025.04.18 2025.04.21 2025.05.01 2025.05.29 2025.06.06 2025.06.20 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XSTO 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSWX_has_2025"
+mh2027Status = mh2027Check("XSWX", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.02 2025.04.18 2025.04.21 2025.05.01 2025.05.29 2025.06.09 2025.08.01 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XSWX 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAE_has_2025"
+mh2027Status = mh2027Check("XTAE", 2025.01.01, 2025.12.31, 2025.01.03 2025.01.10 2025.01.17 2025.01.24 2025.01.31 2025.02.07 2025.02.14 2025.02.21 2025.02.28 2025.03.07 2025.03.14 2025.03.21 2025.03.28 2025.04.04 2025.04.11 2025.04.18 2025.04.25 2025.04.30 2025.05.01 2025.05.02 2025.05.09 2025.05.16 2025.05.23 2025.05.30 2025.06.02 2025.06.06 2025.06.13 2025.06.20 2025.06.27 2025.07.04 2025.07.11 2025.07.18 2025.07.25 2025.08.01 2025.08.08 2025.08.15 2025.08.22 2025.08.29 2025.09.05 2025.09.12 2025.09.19 2025.09.22 2025.09.23 2025.09.24 2025.09.26 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.10 2025.10.13 2025.10.14 2025.10.17 2025.10.24 2025.10.31 2025.11.07 2025.11.14 2025.11.21 2025.11.28, array(DATE, 0), 201, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAI_has_2025"
+mh2027Status = mh2027Check("XTAI", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.27 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.28 2025.04.03 2025.04.04 2025.05.01 2025.05.30 2025.10.06 2025.10.10, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAI 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTKS_has_2025"
+mh2027Status = mh2027Check("XTKS", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.02 2025.01.03 2025.01.13 2025.02.11 2025.02.24 2025.03.20 2025.04.29 2025.05.05 2025.05.06 2025.07.21 2025.08.11 2025.09.15 2025.09.23 2025.10.13 2025.11.03 2025.11.24 2025.12.31, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XTKS 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTSE_has_2025"
+mh2027Status = mh2027Check("XTSE", 2025.01.01, 2025.12.31, 2025.01.01 2025.02.17 2025.04.18 2025.05.19 2025.07.01 2025.08.04 2025.09.01 2025.10.13 2025.12.24 2025.12.25 2025.12.26, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XTSE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWAR_has_2025"
+mh2027Status = mh2027Check("XWAR", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.06 2025.04.18 2025.04.21 2025.05.01 2025.06.19 2025.08.15 2025.11.11 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XWAR 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWBO_has_2025"
+mh2027Status = mh2027Check("XWBO", 2025.01.01, 2025.12.31, 2025.01.01 2025.04.18 2025.04.21 2025.05.01 2025.12.24 2025.12.25 2025.12.26 2025.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XWBO 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XZCE_has_2025"
+mh2027Status = mh2027Check("XZCE", 2025.01.01, 2025.12.31, 2025.01.01 2025.01.28 2025.01.29 2025.01.30 2025.01.31 2025.02.03 2025.02.04 2025.04.04 2025.05.01 2025.05.02 2025.05.05 2025.06.02 2025.10.01 2025.10.02 2025.10.03 2025.10.06 2025.10.07 2025.10.08, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XZCE 2025 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_AIXK_has_2026"
+mh2027Status = mh2027Check("AIXK", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.01.07 2026.03.09 2026.03.23 2026.03.24 2026.03.25 2026.05.01 2026.05.07 2026.05.11 2026.05.27 2026.07.06 2026.08.31 2026.12.16 2026.12.17, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("AIXK 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_ASEX_has_2026"
+mh2027Status = mh2027Check("ASEX", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.06 2026.02.23 2026.03.25 2026.04.03 2026.04.06 2026.04.10 2026.04.13 2026.05.01 2026.06.01 2026.10.28 2026.12.24 2026.12.25, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("ASEX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_BVMF_has_2026"
+mh2027Status = mh2027Check("BVMF", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.16 2026.02.17 2026.04.03 2026.04.21 2026.06.04 2026.07.09 2026.09.07 2026.10.12 2026.11.02 2026.12.25 2026.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("BVMF 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CCFX_has_2026"
+mh2027Status = mh2027Check("CCFX", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("CCFX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CFET_has_2026"
+mh2027Status = mh2027Check("CFET", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, 2026.01.04 2026.02.14 2026.02.28 2026.05.09 2026.09.20 2026.10.10, 248, "tradingDate")
+if (mh2027Status != "PASS") { print("CFET 2026 " + mh2027Status) }
+assert 1, mh2027Status in ["PASS", "SKIP"]
+
+@testing:case = "test_market_holiday_CFFEX_has_2026"
+mh2027Status = mh2027Check("CFFEX", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("CFFEX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CMES_has_2026"
+mh2027Status = mh2027Check("CMES", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.19 2026.02.16 2026.04.02 2026.05.25 2026.06.18 2026.07.03 2026.09.07 2026.11.26 2026.12.24 2026.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("CMES 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_CZCE_has_2026"
+mh2027Status = mh2027Check("CZCE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("CZCE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_DCE_has_2026"
+mh2027Status = mh2027Check("DCE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("DCE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_IEPA_has_2026"
+mh2027Status = mh2027Check("IEPA", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.16 2026.04.03 2026.05.18 2026.07.01 2026.08.03 2026.09.07 2026.09.30 2026.10.12 2026.11.11 2026.12.25 2026.12.28, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("IEPA 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_INE_has_2026"
+mh2027Status = mh2027Check("INE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("INE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SHFE_has_2026"
+mh2027Status = mh2027Check("SHFE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("SHFE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SSE_has_2026"
+mh2027Status = mh2027Check("SSE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("SSE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SZSE_has_2026"
+mh2027Status = mh2027Check("SZSE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("SZSE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XAMS_has_2026"
+mh2027Status = mh2027Check("XAMS", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.25, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XAMS 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XASX_has_2026"
+mh2027Status = mh2027Check("XASX", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.26 2026.04.03 2026.04.06 2026.06.08 2026.12.25 2026.12.28, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XASX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBKK_has_2026"
+mh2027Status = mh2027Check("XBKK", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.03.03 2026.04.06 2026.04.13 2026.04.14 2026.04.15 2026.05.01 2026.05.04 2026.06.01 2026.06.03 2026.07.28 2026.07.29 2026.08.12 2026.10.13 2026.10.23 2026.12.07 2026.12.10 2026.12.31, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XBKK 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOG_has_2026"
+mh2027Status = mh2027Check("XBOG", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.12 2026.03.23 2026.04.02 2026.04.03 2026.05.01 2026.05.18 2026.06.08 2026.06.15 2026.06.29 2026.07.20 2026.08.07 2026.08.17 2026.10.12 2026.11.02 2026.11.16 2026.12.08 2026.12.25, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOG 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBOM_has_2026"
+mh2027Status = mh2027Check("XBOM", 2026.01.01, 2026.12.31, 2026.01.26 2026.03.04 2026.03.20 2026.03.26 2026.04.03 2026.04.14 2026.05.27 2026.06.26 2026.10.02 2026.10.20 2026.12.25, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XBOM 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBRU_has_2026"
+mh2027Status = mh2027Check("XBRU", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.25, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XBRU 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBSE_has_2026"
+mh2027Status = mh2027Check("XBSE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.01.06 2026.01.07 2026.04.10 2026.04.13 2026.05.01 2026.06.01 2026.11.30 2026.12.01 2026.12.25, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XBSE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUD_has_2026"
+mh2027Status = mh2027Check("XBUD", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.04.03 2026.04.06 2026.05.01 2026.05.25 2026.08.20 2026.08.21 2026.10.23 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUD 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XBUE_has_2026"
+mh2027Status = mh2027Check("XBUE", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.16 2026.02.17 2026.03.24 2026.04.02 2026.04.03 2026.04.17 2026.05.01 2026.06.15 2026.07.09 2026.08.17 2026.11.23 2026.12.08 2026.12.25, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("XBUE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCBF_has_2026"
+mh2027Status = mh2027Check("XCBF", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.19 2026.02.16 2026.04.03 2026.05.25 2026.06.19 2026.07.03 2026.09.07 2026.11.26 2026.11.27 2026.12.24 2026.12.25, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XCBF 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XCSE_has_2026"
+mh2027Status = mh2027Check("XCSE", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.02 2026.04.03 2026.04.06 2026.05.14 2026.05.15 2026.05.25 2026.06.05 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XCSE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDCE_has_2026"
+mh2027Status = mh2027Check("XDCE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XDCE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XDUB_has_2026"
+mh2027Status = mh2027Check("XDUB", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.05.04 2026.12.25 2026.12.28, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XDUB 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XETR_has_2026"
+mh2027Status = mh2027Check("XETR", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XETR 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XFRA_has_2026"
+mh2027Status = mh2027Check("XFRA", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XFRA 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHEL_has_2026"
+mh2027Status = mh2027Check("XHEL", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.06 2026.04.03 2026.04.06 2026.05.01 2026.05.14 2026.06.19 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XHEL 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHKG_has_2026"
+mh2027Status = mh2027Check("XHKG", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.17 2026.02.18 2026.02.19 2026.04.03 2026.04.06 2026.04.07 2026.05.01 2026.05.25 2026.06.19 2026.07.01 2026.10.01 2026.10.19 2026.12.25, array(DATE, 0), 247, "holidayDate")
+if (mh2027Status != "PASS") { print("XHKG 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XICE_has_2026"
+mh2027Status = mh2027Check("XICE", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.02 2026.04.03 2026.04.06 2026.04.23 2026.05.01 2026.05.14 2026.05.25 2026.06.17 2026.08.03 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XICE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIDX_has_2026"
+mh2027Status = mh2027Check("XIDX", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.16 2026.02.16 2026.02.17 2026.03.18 2026.03.19 2026.03.20 2026.03.23 2026.03.24 2026.04.03 2026.05.01 2026.05.14 2026.05.15 2026.05.27 2026.05.28 2026.06.01 2026.06.16 2026.08.17 2026.08.25 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 239, "holidayDate")
+if (mh2027Status != "PASS") { print("XIDX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XINE_has_2026"
+mh2027Status = mh2027Check("XINE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XINE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XIST_has_2026"
+mh2027Status = mh2027Check("XIST", 2026.01.01, 2026.12.31, 2026.01.01 2026.03.20 2026.04.23 2026.05.01 2026.05.19 2026.05.27 2026.05.28 2026.05.29 2026.07.15 2026.10.29, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XIST 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XJSE_has_2026"
+mh2027Status = mh2027Check("XJSE", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.04.27 2026.04.28 2026.05.01 2026.06.16 2026.08.10 2026.09.24 2026.12.16 2026.12.25, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XJSE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKAR_has_2026"
+mh2027Status = mh2027Check("XKAR", 2026.01.01, 2026.12.31, 2026.02.05 2026.03.19 2026.03.20 2026.03.23 2026.05.01 2026.05.26 2026.05.27 2026.06.25 2026.06.26 2026.08.14 2026.08.25 2026.08.26 2026.12.25, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XKAR 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKLS_has_2026"
+mh2027Status = mh2027Check("XKLS", 2026.01.01, 2026.12.31, 2026.02.17 2026.02.18 2026.03.20 2026.05.01 2026.05.27 2026.06.01 2026.06.17 2026.08.26 2026.08.31 2026.09.16 2026.12.25, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XKLS 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XKRX_has_2026"
+mh2027Status = mh2027Check("XKRX", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.01.27 2026.02.16 2026.02.17 2026.02.18 2026.05.01 2026.05.25 2026.09.24 2026.09.25 2026.10.09 2026.12.25, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XKRX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIM_has_2026"
+mh2027Status = mh2027Check("XLIM", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.02 2026.04.03 2026.05.01 2026.06.29 2026.07.28 2026.07.29 2026.10.08 2026.12.08 2026.12.25, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIM 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLIS_has_2026"
+mh2027Status = mh2027Check("XLIS", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.25, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XLIS 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XLON_has_2026"
+mh2027Status = mh2027Check("XLON", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.04 2026.05.25 2026.08.31 2026.12.25 2026.12.28, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XLON 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMAD_has_2026"
+mh2027Status = mh2027Check("XMAD", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.25, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XMAD 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMEX_has_2026"
+mh2027Status = mh2027Check("XMEX", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.02 2026.03.16 2026.05.01 2026.09.16 2026.11.16 2026.12.25, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XMEX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMIL_has_2026"
+mh2027Status = mh2027Check("XMIL", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XMIL 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XMOS_has_2026"
+mh2027Status = mh2027Check("XMOS", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.01.07 2026.02.23 2026.05.01 2026.06.12 2026.11.04 2026.12.31, array(DATE, 0), 253, "holidayDate")
+if (mh2027Status != "PASS") { print("XMOS 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNYS_has_2026"
+mh2027Status = mh2027Check("XNYS", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.19 2026.02.16 2026.04.03 2026.05.25 2026.06.19 2026.07.03 2026.09.07 2026.11.26 2026.12.25, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XNYS 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XNZE_has_2026"
+mh2027Status = mh2027Check("XNZE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.06 2026.04.03 2026.04.06 2026.06.01 2026.10.26 2026.12.25 2026.12.28, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XNZE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XOSL_has_2026"
+mh2027Status = mh2027Check("XOSL", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.02 2026.04.03 2026.04.06 2026.05.01 2026.05.14 2026.05.25 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XOSL 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPAR_has_2026"
+mh2027Status = mh2027Check("XPAR", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.12.25, array(DATE, 0), 256, "holidayDate")
+if (mh2027Status != "PASS") { print("XPAR 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPHS_has_2026"
+mh2027Status = mh2027Check("XPHS", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.02 2026.04.03 2026.04.09 2026.05.01 2026.05.27 2026.06.12 2026.08.21 2026.08.31 2026.12.25 2026.12.30, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XPHS 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XPRA_has_2026"
+mh2027Status = mh2027Check("XPRA", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.04.06 2026.05.01 2026.05.08 2026.07.06 2026.09.28 2026.10.28 2026.11.17 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 249, "holidayDate")
+if (mh2027Status != "PASS") { print("XPRA 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSAU_has_2026"
+mh2027Status = mh2027Check("XSAU", 2026.01.01, 2026.12.31, 2026.03.17 2026.03.18 2026.03.19 2026.03.23 2026.05.25 2026.05.26 2026.05.27 2026.05.28 2026.09.23, array(DATE, 0), 252, "holidayDate")
+if (mh2027Status != "PASS") { print("XSAU 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSES_has_2026"
+mh2027Status = mh2027Check("XSES", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.17 2026.02.18 2026.04.03 2026.05.01 2026.05.27 2026.12.25, array(DATE, 0), 254, "holidayDate")
+if (mh2027Status != "PASS") { print("XSES 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGE_has_2026"
+mh2027Status = mh2027Check("XSGE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSGO_has_2026"
+mh2027Status = mh2027Check("XSGO", 2026.01.01, 2026.12.31, 2026.01.01 2026.04.03 2026.05.01 2026.05.21 2026.06.29 2026.07.16 2026.09.18 2026.10.12 2026.12.08 2026.12.25 2026.12.31, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XSGO 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHE_has_2026"
+mh2027Status = mh2027Check("XSHE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHG_has_2026"
+mh2027Status = mh2027Check("XSHG", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHG 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSTO_has_2026"
+mh2027Status = mh2027Check("XSTO", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.06 2026.04.03 2026.04.06 2026.05.01 2026.05.14 2026.06.19 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XSTO 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSWX_has_2026"
+mh2027Status = mh2027Check("XSWX", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.04.03 2026.04.06 2026.05.01 2026.05.14 2026.05.25 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XSWX 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAE_has_2026"
+mh2027Status = mh2027Check("XTAE", 2026.01.01, 2026.12.31, 2026.01.02 2026.03.03 2026.04.01 2026.04.02 2026.04.07 2026.04.08 2026.04.21 2026.04.22 2026.05.21 2026.05.22 2026.07.23 2026.09.11 2026.09.18 2026.09.21 2026.09.25 2026.10.02 2026.10.27, array(DATE, 0), 244, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTAI_has_2026"
+mh2027Status = mh2027Check("XTAI", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.27 2026.04.03 2026.04.06 2026.05.01 2026.06.19 2026.09.25 2026.09.28 2026.10.09 2026.12.25, array(DATE, 0), 246, "holidayDate")
+if (mh2027Status != "PASS") { print("XTAI 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTKS_has_2026"
+mh2027Status = mh2027Check("XTKS", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.01.12 2026.01.13 2026.02.11 2026.02.23 2026.03.20 2026.04.29 2026.05.04 2026.05.05 2026.05.06 2026.07.20 2026.08.11 2026.09.21 2026.09.22 2026.09.23 2026.10.12 2026.11.03 2026.11.23 2026.12.31, array(DATE, 0), 241, "holidayDate")
+if (mh2027Status != "PASS") { print("XTKS 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XTSE_has_2026"
+mh2027Status = mh2027Check("XTSE", 2026.01.01, 2026.12.31, 2026.01.01 2026.02.16 2026.04.03 2026.05.18 2026.07.01 2026.08.03 2026.09.07 2026.10.12 2026.12.24 2026.12.25 2026.12.28, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XTSE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWAR_has_2026"
+mh2027Status = mh2027Check("XWAR", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.06 2026.04.03 2026.04.06 2026.05.01 2026.06.04 2026.11.11 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 251, "holidayDate")
+if (mh2027Status != "PASS") { print("XWAR 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XWBO_has_2026"
+mh2027Status = mh2027Check("XWBO", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.06 2026.04.03 2026.04.06 2026.05.01 2026.05.14 2026.05.25 2026.06.04 2026.10.26 2026.12.08 2026.12.24 2026.12.25 2026.12.31, array(DATE, 0), 248, "holidayDate")
+if (mh2027Status != "PASS") { print("XWBO 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XZCE_has_2026"
+mh2027Status = mh2027Check("XZCE", 2026.01.01, 2026.12.31, 2026.01.01 2026.01.02 2026.02.16 2026.02.17 2026.02.18 2026.02.19 2026.02.20 2026.02.23 2026.04.06 2026.05.01 2026.05.04 2026.05.05 2026.06.19 2026.09.25 2026.10.01 2026.10.02 2026.10.05 2026.10.06 2026.10.07, array(DATE, 0), 242, "holidayDate")
+if (mh2027Status != "PASS") { print("XZCE 2026 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XHKG_2023"
+mh2027Status = mh2027Check("XHKG", 2023.01.01, 2023.12.31, 2023.01.02 2023.01.23 2023.01.24 2023.01.25 2023.04.05 2023.04.07 2023.04.10 2023.05.01 2023.05.26 2023.06.22 2023.07.17 2023.09.01 2023.09.08 2023.10.02 2023.10.23 2023.12.25 2023.12.26, array(DATE, 0), 243, "holidayDate")
+if (mh2027Status != "PASS") { print("XHKG 2023 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_SZSE_1993"
+mh2027Status = mh2027Check("SZSE", 1993.01.01, 1993.12.31, 1993.01.01 1993.01.20 1993.01.21 1993.01.22 1993.01.25 1993.01.26 1993.01.27 1993.01.28 1993.01.29 1993.09.17 1993.10.01, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("SZSE 1993 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
+
+@testing:case = "test_market_holiday_XSHE_1993"
+mh2027Status = mh2027Check("XSHE", 1993.01.01, 1993.12.31, 1993.01.01 1993.01.20 1993.01.21 1993.01.22 1993.01.25 1993.01.26 1993.01.27 1993.01.28 1993.01.29 1993.09.17 1993.10.01, array(DATE, 0), 250, "holidayDate")
+if (mh2027Status != "PASS") { print("XSHE 1993 " + mh2027Status) }
+assert 1, mh2027Status == "PASS"
