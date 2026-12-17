@@ -1,0 +1,49 @@
+module ImportTLData::processETFBuySell
+
+/*
+ * @Brief: Schemas and transformations for ETF subscription and redemption data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+
+// 处理从源文件字段映射到库表的字段的处理规则
+
+
+/**返回深交所L2,ETF申赎数据
+ *   example:
+schemaTB = schema6500()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schema6500(){
+    name = `TradeTime`SecurityID`ETFBuyNumber`ETFBuyAmount`ETFSellNumber`ETFSellAmount`LocalTime`SeqNo
+    typeString = `TIME`SYMBOL`INT`DOUBLE`INT`DOUBLE`TIME`INT
+    return table(name, typeString)
+}
+
+/**深交所L2  ETF申赎数据csv数据mdl_6_50_0.csv，Trade.csv读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+*/
+def process6500(loadDate, mutable t, dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    t = select * from t where isDuplicated([TradeTime,SecurityID,ETFBuyNumber,ETFBuyAmount,ETFSellNumber,ETFSellAmount,,LocalTime,SeqNo], FIRST) = false
+    n2 = t.size()
+    update t set Market = `sz
+    t,n2 = filterData(t, dataRange, `sz)
+    return t,n1,n2
+}

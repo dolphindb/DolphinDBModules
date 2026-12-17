@@ -1,0 +1,376 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLETFBuySell
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_prepare"
+startDate = 2024.12.02
+endDate = 2024.12.02
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_etf_buy_sell"
+tableName = "etfBuySell"
+filePath = DATA_DIR + "/TLData/TLDataETFBuySell/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_num_of_args_less_than_8", syntaxError = 1
+loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_num_of_args_more_than_8", syntaxError = 1
+loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("tlETFBuySellUser1") } catch(err) { print(err) }
+go
+
+createUser("tlETFBuySellUser1", "123456")
+
+loadTLETFBuySell("tlETFBuySellUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// Date range
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_endDate_less_than_startDate", exception = 1
+loadTLETFBuySell(userName, password, 2024.12.03, 2024.12.02, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_date_range_without_trade_date", exception = 1
+loadTLETFBuySell(userName, password, 2024.12.07, 2024.12.08, dbname, tableName, filePath, loadType)
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_NULL", exception = 1
+loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, NULL, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_date", exception = 1
+loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, 2024.12.02, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_string_vector", exception = 1
+loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_unexists", exception = 1
+loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_missing_file", exception = 1
+// No 20241205/mdl_6_50_0.csv or corresponding ZIP archive.
+loadTLETFBuySell(userName, password, 2024.12.05, 2024.12.05, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_not_csv", exception = 1
+// Invalid content in 20241223/mdl_6_50_0.csv.
+loadTLETFBuySell(userName, password, 2024.12.23, 2024.12.23, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_schema_not_match", exception = 1
+// Missing columns in 20241224/mdl_6_50_0.csv.
+loadTLETFBuySell(userName, password, 2024.12.24, 2024.12.24, dbname, tableName, filePath, loadType)
+
+// @testing:case="test_module_ImportTLData_loadTLETFBuySell_filePath_colType_not_match", exception = 1
+// All eight source columns are present.
+// ETFBuyAmount contains invalid numeric text.
+// loadTLETFBuySell(userName, password, 2024.12.25, 2024.12.25, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_empty_file", exception = 1
+// Zero-byte 20241226/mdl_6_50_0.csv.
+loadTLETFBuySell(userName, password, 2024.12.26, 2024.12.26, dbname, tableName, filePath, loadType)
+
+
+// loadType
+// Invalid values are expected to raise exceptions.
+
+// @testing:case="test_module_ImportTLData_loadTLETFBuySell_loadType_NULL", exception = 1
+// loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, filePath, NULL)
+
+// @testing:case="test_module_ImportTLData_loadTLETFBuySell_loadType_int", exception = 1
+// loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, filePath, 1)
+
+// @testing:case="test_module_ImportTLData_loadTLETFBuySell_loadType_string_vector", exception = 1
+// loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"])
+
+// @testing:case="test_module_ImportTLData_loadTLETFBuySell_loadType_unsupported_value", exception = 1
+// loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, filePath, "bat")
+
+
+// Single-day / multi-day imports
+// Prepare 99 distinct output records per day.
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.02, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+assert 3, all(date(re.TradeTime) == 2024.12.02)
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.03, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where date(TradeTime) = 2024.12.02) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2024.12.03) == 99
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.02, dbname, tableName, filePath, "batch")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.02, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+assert 1, re.size() == 99
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.02, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+assert 2, re.size() == 99
+
+
+// Reimporting one day preserves another day.
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_reimport_one_day_preserves_other_day"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.03, dbname, tableName, filePath, "batch")
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.02, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2024.12.02) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2024.12.03) == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.03, dbname, tableName, filePath, "daily")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLETFBuySell(userName, password, 2024.12.02, 2024.12.03, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Data size
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLETFBuySell(userName, password, 2024.12.06, 2024.12.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2000 distinct records in 20241209/mdl_6_50_0.csv.
+r = loadTLETFBuySell(userName, password, 2024.12.09, 2024.12.09, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_more_than_2000000_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2100000 distinct records in 20241210/mdl_6_50_0.csv.
+r = loadTLETFBuySell(userName, password, 2024.12.10, 2024.12.10, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2100000
+
+
+// Duplicate records
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 source records: two identical copies of each of 99 records.
+// LocalTime and SeqNo remain identical within each pair.
+r = loadTLETFBuySell(userName, password, 2024.12.11, 2024.12.11, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Source values and field types
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// TradeTime=09:30:00.000, SecurityID="159001",
+// ETFBuyNumber=3, ETFBuyAmount=123.125,
+// ETFSellNumber=2, ETFSellAmount=456.875,
+// LocalTime=09:30:00.100, SeqNo=7.
+r = loadTLETFBuySell(userName, password, 2024.12.12, 2024.12.12, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.Market[0] == "sz"
+assert 3, re.TradeTime[0] == 2024.12.12T09:30:00.000
+assert 4, re.SecurityID[0] == "159001"
+assert 5, re.ETFBuyNumber[0] == 3
+assert 6, re.ETFBuyAmount[0] == 123.125
+assert 7, re.ETFSellNumber[0] == 2
+assert 8, re.ETFSellAmount[0] == 456.875
+assert 9, re.LocalTime[0] == 09:30:00.100
+assert 10, re.SeqNo[0] == 7
+
+
+// Zero subscription/redemption statistics
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_zero_statistics"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record:
+// ETFBuyNumber=0, ETFBuyAmount=0,
+// ETFSellNumber=0, ETFSellAmount=0.
+r = loadTLETFBuySell(userName, password, 2024.12.13, 2024.12.13, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.ETFBuyNumber[0] == 0
+assert 3, re.ETFBuyAmount[0] == 0
+assert 4, re.ETFSellNumber[0] == 0
+assert 5, re.ETFSellAmount[0] == 0
+
+
+// Subscription records
+// 只有申购、没有赎回的记录能否正常导入，且字段值保持正确
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_buy_only"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record:
+// ETFBuyNumber=2, ETFBuyAmount=100.5,
+// ETFSellNumber=0, ETFSellAmount=0.
+r = loadTLETFBuySell(userName, password, 2024.12.18, 2024.12.18, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.ETFBuyNumber[0] == 2
+assert 3, re.ETFBuyAmount[0] == 100.5
+assert 4, re.ETFSellNumber[0] == 0
+assert 5, re.ETFSellAmount[0] == 0
+
+
+// Redemption records
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_sell_only"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record:
+// ETFBuyNumber=0, ETFBuyAmount=0,
+// ETFSellNumber=2, ETFSellAmount=200.5.
+r = loadTLETFBuySell(userName, password, 2024.12.19, 2024.12.19, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.ETFBuyNumber[0] == 0
+assert 3, re.ETFBuyAmount[0] == 0
+assert 4, re.ETFSellNumber[0] == 2
+assert 5, re.ETFSellAmount[0] == 200.5
+
+
+// Multi-month import
+
+@testing:case="test_module_ImportTLData_loadTLETFBuySell_cross_month"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Prepare 99 distinct records on 20241129 and 20241202.
+// The intervening dates are non-trading days.
+r = loadTLETFBuySell(userName, password, 2024.11.29, 2024.12.02, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2024.11.29) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2024.12.02) == 99
+

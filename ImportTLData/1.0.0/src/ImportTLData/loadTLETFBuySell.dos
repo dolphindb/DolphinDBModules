@@ -1,0 +1,53 @@
+module ImportTLData::loadTLETFBuySell
+
+/*
+ * @Brief: Import Shenzhen ETF subscription and redemption data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+use ImportTLData::setting
+
+// equityMf数据
+def loadTLETFButSellDaily(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("ETFSellBuy", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "ETFSellBuy", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLETFBuySell
+ * @Brief: Import DataYes data using loadTLETFBuySell; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLETFBuySell
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLETFBuySell("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLETFBuySell(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType){
+    dataTypes = ["ETFSellBuy"]
+    loadFuncs = [loadTLETFButSellDaily]
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}

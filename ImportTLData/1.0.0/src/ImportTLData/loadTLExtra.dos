@@ -1,0 +1,149 @@
+module ImportTLData::loadTLExtra
+
+/*
+ * @Brief: Import index, after-hours and Shenzhen trading statistics data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+use ImportTLData::setting
+
+// 指数数据
+def loadShIndex(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("shIndex", dataRange , filePath, loadDate, infoTb,totalFilesMap)
+    tableToDdb(tb, "shIndex", loadDate, dbname, tableName, infoTb, exchange = "sh", isSplit = false)
+}
+
+def loadSzIndex(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("szIndex", dataRange , filePath, loadDate, infoTb,totalFilesMap)
+    tableToDdb(tb, "szIndex", loadDate, dbname, tableName, infoTb, exchange = "sz", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLIndex
+ * @Brief: Import DataYes data using loadTLIndex; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLExtra
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLIndex("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLIndex(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `szIndex`shIndex
+        loadFuncs = [loadSzIndex, loadShIndex]
+    }else if (exchange == "sz"){
+        dataTypes = [`szIndex]
+        loadFuncs = [loadSzIndex]
+    }else if (exchange == "sh"){
+        dataTypes = [`shIndex]
+        loadFuncs = [loadShIndex]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+// 盘后数据
+def loadShAfterTrade(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("shAfterTrade", dataRange , filePath, loadDate, infoTb,totalFilesMap)
+    tableToDdb(tb, "shAfterTrade", loadDate, dbname, tableName, infoTb, exchange = "sh", isSplit = false)
+}
+
+def loadSzAfterTrade(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("szAfterTrade", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "szAfterTrade", loadDate, dbname, tableName, infoTb, exchange = "sz", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLAfterTrade
+ * @Brief: Import DataYes data using loadTLAfterTrade; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLExtra
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLAfterTrade("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `szAfterTrade`shAfterTrade
+        loadFuncs = [loadSzAfterTrade, loadShAfterTrade]
+    }else if (exchange == "sz"){
+        dataTypes = [`szAfterTrade]
+        loadFuncs = [loadSzAfterTrade]
+    }else if (exchange == "sh"){
+        dataTypes = [`shAfterTrade]
+        loadFuncs = [loadShAfterTrade]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+// 深交所成交量统计指标数据
+def loadSzTradeStat(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("szTradeStat", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "szTradeStat", loadDate, dbname, tableName, infoTb, exchange = "sz", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLSzTradeStat
+ * @Brief: Import DataYes data using loadTLSzTradeStat; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLExtra
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLSzTradeStat("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["szTradeStat"]
+    loadFuncs = [loadSzTradeStat]
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}

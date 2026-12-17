@@ -1,0 +1,180 @@
+module ImportTLData::dataCheck
+
+/*
+ * @Brief: Consistency checks for imported stock orders, trades and snapshots.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+
+
+//在股票的三种原始数据导入之后，会进行校验，目前只有股票数据校验。
+
+// 行情快照数据校验
+def checkLastTradeTime(idate, dbName, tableName, msgInfo, msgWarn, msgError, mutable infoTb){
+    // 检查当日股票数据，时间是否缺失
+    msg = msgInfo + "Data检查:正在检查" + temporalFormat(idate, "yyyyMMdd") + "当日股票数据，时间是否缺失..."
+    writeRunLog(msg, infoTb)
+
+    tb = loadTable(dbName, tableName)
+    // 当天所有股票列表
+    allcodes = exec distinct(SecurityID)
+        from tb
+        where date(tradetime) = idate
+        and ((Market = `sh and SecurityID like "6%") or (Market = `sz and (SecurityID like "0%" or SecurityID like "3%" )))
+
+    // 当天 14:59 及之后的股票列表
+    codes = exec distinct(securityID)
+        from tb
+        where date(tradetime) = idate
+        and ((Market=`sh and SecurityID like "6%") or (Market=`sz and (SecurityID like "0%" or SecurityID like "3%" ) ))
+        and minute(tradetime) >= 14:59m
+
+    // 两者差异
+    codes = (set(allcodes) - set(codes)).keys()
+
+    if (size(codes) > 0){
+        tb = table(idate as date, dbName as dbName, tableName as tableName, "有股票最后时间小于14点59" as info)
+        msg = msgError + idate + ":"  + dbName + ":" + tableName + ": 有股票最后时间小于14点59"
+        writeRunLog(msg, infoTb)
+        return tb
+    }
+    msg = msgInfo + "股票数据时间检查完毕..."
+    writeRunLog(msg, infoTb)
+    return table(1:0, `SecurityID`maxTradeTime, [SYMBOL, TIMESTAMP])
+}
+
+// 股票数据校验
+/*
+ * @FunctionName: stockDataCheck
+ * @Brief: Check consistency of imported stock snapshots, trades and orders.
+ * @Param: startDate: First date to check, inclusive.
+ * @Param: endDate: Last date to check, inclusive.
+ * @Param: loadType: Import mode label, retained for compatibility.
+ * @Param: dbName: Database containing snapshot, trade and entrust; default: "dfs://level2_tl".
+ * @Return: A table with a STRING column named msg containing check logs; throws on errors.
+ * @SampleUsage: stockDataCheck(2023.02.06, 2023.02.06, "batch", "dfs://ImportTLDataExample")
+ */
+def stockDataCheck(startDate, endDate, loadType, dbName = "dfs://level2_tl"){
+    //初始化配置
+    infoTb = table(1:0,["msg"],[STRING])
+    dataType = "stockDataCheck"
+    msgInfo, msgWarn, msgError = getMsgType(dataType, startDate, endDate)
+
+    //检查snapshot，trade, entrust数据表的完整性
+    msg = msgInfo + "Data检查:正在检查 " + startDate + "_" + endDate + " snapshot, trade, entrust数据表的完整性..."
+    writeRunLog(msg, infoTb)
+    saveTable=table(1:0, `date`dbName`tableName`info, [DATE,SYMBOL,SYMBOL,STRING])
+    try{
+        for (idate in startDate..endDate){
+            // step 1:  check snapshot,首先判断快照，快照讲道理应该是有 15:00:00 的，所以快照如果缺了直接报错
+            msg = msgInfo + "Data检查：步骤一，进入checkLastTradeTime函数，判断" + temporalFormat(idate,"yyyyMMdd") + "snapshot是否缺失..."
+            writeRunLog(msg, infoTb)
+            snapshot = checkLastTradeTime(idate,dbName,"snapshot",msgInfo,msgWarn,msgError,infoTb)
+            if (size(snapshot) > 0){
+                text = string(idate) + ", 库: " + dbName + " 表: snapshot, 快照数据缺失..."
+                saveTable.append!(snapshot)
+                print(text)
+            }
+            // step 2: 逐笔成交量加总是不是等于最后一幅快照的成交量
+            msg = msgInfo + "Data检查：步骤二，正在判断" + temporalFormat(idate, "yyyyMMdd") + "逐笔成交量加总是否等于最后一幅快照的成交量..."
+            writeRunLog(msg, infoTb)
+            snapshot = select SecurityID, TotalVolumeTrade, TotalValueTrade
+                from loadTable(dbName, "snapshot")
+                where date(tradetime) = idate
+                and time(tradetime) > 14:30:00.000
+                and ((Market = `sh and SecurityID like "6%") or (Market = `sz and (SecurityID like "0%" or SecurityID like "3%" )))
+                context by SecurityID
+                csort tradetime limit -1
+
+            trade = select sum(TradeQty) as volume
+                from loadTable(dbName, "trade")
+                where date(tradetime) = idate
+                and ((Market=`sh and SecurityID like "6%")or(Market=`sz and (SecurityID like "0%" or SecurityID like "3%" ) ))
+                and ExecType != 52
+                group by SecurityID
+
+            temp = select SecurityID
+                from lsj(snapshot, trade, `SecurityID,)
+                where abs(TotalVolumeTrade - volume) > 0
+                and not SecurityID like "68%"
+
+            if(size(temp)>0){
+                msg = msgError + string(idate)+"," + "库: " + dbName + "  表: trade" + ",成交数据有缺失, 逐笔成交量加总不等于最后一幅快照的成交量"
+                writeRunLog(msg, infoTb)
+
+                tb = table(idate as date, dbName as dbName, "trade" as tableName, "成交数据有缺失 逐笔成交量加总不等于最后一幅快照的成交量" as info)
+                saveTable.append!(tb)
+            }
+            msg = msgInfo + "逐笔成交量加总是否等于最后一幅快照的成交量检查完毕..."
+            writeRunLog(msg, infoTb)
+
+            ////step 3:如果快照和逐笔都没缺，看最后一笔逐笔成交里，被动的一方（即如果是主动买，就看卖单的单号）有没有对应的委托单号，这样来判断逐笔委托有没有缺。
+            msg = msgInfo + "Data检查：步骤三，正在判断" + temporalFormat(idate,"yyyyMMdd") + "最后一笔逐笔成交里，被动的一方有没有对应的委托单号..."
+            writeRunLog(msg, infoTb)
+
+            trade = select Market, SecurityID, iif(BidApplSeqNum > OfferApplSeqNum, OfferApplSeqNum, BidApplSeqNum) as ApplSeqNum
+                from loadTable(dbName, "trade")
+                where date(tradetime) = idate
+                and time(tradetime) <= 15:00:00.000
+                and ((Market = `sh and SecurityID like "6%") or (Market = `sz and (SecurityID like "0%" or SecurityID like "3%" )))
+                and ExecType != 52
+                context by SecurityID
+                csort tradetime
+                limit -1
+
+            dictmap = dict(trade.SecurityID, trade.ApplSeqNum)
+            entrust = select Market, SecurityID, ApplSeqNum
+                from loadTable(dbName,"entrust")
+                where date(tradetime) = idate
+                and time(tradetime) <= 15:00:00.000
+                and ((Market = `sh and SecurityID like "6%") or (Market = `sz and (SecurityID like "0%" or SecurityID like "3%" )))
+                and ApplSeqNum = dictmap[SecurityID]
+
+            temp = select Market, SecurityID, ApplSeqNum
+                from lsj(trade, entrust, `SecurityID)
+                where entrust.ApplSeqNum == NULL
+
+            if (size(temp) > 0){
+                text = string(idate) + "," + "库: " + dbName + "  表: entrust" + ",逐笔委托有数据缺失 成交表里被动一方的订单 在委托表里找不到订单号," + concat(temp.SecurityID + "." + temp.Market, ";") + concat(string(temp.ApplSeqNum),";")
+
+                msg = msgInfo + text
+                writeRunLog(msg, infoTb)
+
+                tb=table(idate as date, dbName as dbName, "entrust" as tableName, text as info)
+                saveTable.append!(tb)
+            }
+
+            msg = msgInfo + "最后一笔逐笔成交里，被动的一方有没有对应的委托单号检查完毕..."
+            writeRunLog(msg, infoTb)
+        }
+
+        if(size(saveTable) > 0){
+            infos = exec info from saveTable
+            error = concat(infos, ",")
+            msg = msgInfo + "股票数据校验失败！出现以下错误：" + error
+            writeRunLog(msg, infoTb)
+            throw msg
+        }
+
+        endFlag = msgInfo + "------------[END] 数据通过校验 -----------"
+        writeRunLog(endFlag, infoTb)
+        return infoTb
+    }
+    catch(ex){
+        throw ex
+    }
+}

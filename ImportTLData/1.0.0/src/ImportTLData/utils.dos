@@ -1,0 +1,103 @@
+module ImportTLData::utils
+
+/*
+ * @Brief: Internal file, logging and table transformation utilities.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+//定义通用函数
+
+// 根据一个文件路径获取目录名和文件名
+def getDirAndFile(path){
+    tmp = split(path, "/")
+    dir = concat(tmp[:(tmp.size() - 1)], "/")
+    f = tmp[(tmp.size() - 1)]
+    return dir, f
+}
+
+// 根据映射表删除已存在的目录
+def rmLockDir(subFilesTb, dt){
+    for (existedFile in (exec actualFile from subFilesTb where actualFile != "ignored")){
+        flag = dt
+        dir, f = getDirAndFile(existedFile)
+        lockName = regexReplace(f, ".zip|.txt|.csv|^[0-9]+_", "")
+        if (exists(dir + "/" + lockName + ".lock." + flag)) rmdir(dir + "/" + lockName + ".lock." + flag)
+    }
+}
+
+// 根据不同条件筛选出不同数据，应用于各种 process 函数
+def filterData(mutable t, dataRange, exchange){
+    if (dataRange == "cb"){
+        if (exchange == "sz"){
+            t = select * from t where (securityID like "123%" or securityID like "124%" or securityID like "127%" or securityID like "128%")
+        }
+        else if (exchange == "sh"){
+            t = select * from t where (securityID like "110%" or securityID like "113%" or securityID like "118%" or securityID like "111%")
+        }else{
+            t = select * from t where (securityID like "123%" or securityID like "124%" or securityID like "127%" or securityID like "128%") or (securityID like "110%" or securityID like "113%" or securityID like "118%" or securityID like "111%")
+        }
+    }
+    n2 = t.size()
+    return t, n2
+}
+
+// 指定信息类型
+def getMsgType(dataType, startDate, endDate){
+    startDateStr = temporalFormat(startDate,"yyyyMMdd")
+    endDateStr = temporalFormat(endDate,"yyyyMMdd")
+    logFormat = "[%W]-[%W]-[%W_%W]: "
+    msgInfo = stringFormat(logFormat, "info", dataType, startDateStr, endDateStr)
+    msgWarn = stringFormat(logFormat, "warn", dataType, startDateStr, endDateStr)
+    msgError = stringFormat(logFormat, "error", dataType, startDateStr, endDateStr)
+    return msgInfo, msgWarn, msgError
+}
+
+// 写入运行信息到终端、节点日志和内存表
+def writeRunLog(msg, mutable infoTb){
+    writeTime = now()
+    content = writeTime + " : " + msg
+    infoTb.tableInsert(content)
+    writeLog(msg)
+    print(msg)
+}
+
+// 根据目录名递归获取该目录下的所有文件绝对路径
+def getAllFiles(filePath, mutable res){
+    // 筛选出数据文件
+    datafilePaths = exec filename
+        from files(filePath)
+        where isDir = false
+        and (filename.endsWith(".zip") or filename.endsWith(".csv") or filename.endsWith(".txt"))
+        and !filename.startsWith(".")
+    res = res.join(filePath + "/" + datafilePaths).flatten()
+
+    // 筛选出子目录
+    dirnames = filePath + "/" + exec filename from files(filePath) where isDir = true
+    for(dirname in dirnames){
+        getAllFiles(dirname, res)
+    }
+}
+
+// 读取原始数据到内存的模版函数
+def loadData(csvPath, loadDate, schemaFunc, processFunc, delimiter = ","){
+    //指定读取 csv 数据的表结构
+    schemaTB = schemaFunc()
+    //读取 csv 到 DolphinDB 内存，并赋值给内存表对象 tmpData变量
+    tmpData = loadText(filename=csvPath, schema=schemaTB,delimiter=delimiter)
+    //内存中进行数据处理，复用内存表对象tmpData变量
+    tmpData, n1, n2 = processFunc(loadDate, tmpData)
+    return tmpData, n1, n2
+}

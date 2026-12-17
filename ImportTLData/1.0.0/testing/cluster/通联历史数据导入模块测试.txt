@@ -1,0 +1,1290 @@
+/*
+1. 数据文件位于服务器：192.168.100.44 /hdd/hdd3/customer/tlData下
+*/
+try{loadPlugin("zip")}catch(ex){print(ex)}
+clearCachedModules();
+use ImportTLData::loadTLEntrust
+use ImportTLData::loadTLSnapshot
+use ImportTLData::loadTLTrade
+use ImportTLData::loadTLEquity
+use ImportTLData::loadTLExtra
+use ImportTLData::loadTLETFBuySell
+use ImportTLData::loadTLFutureOption
+// loadPlugin("/hdd/hdd8/ymchen/ddbs/ddb-gjysp/server/plugins/zip/PluginZip.txt")
+// loadPlugin("zip")
+// 获取数据最新更新时间，判断数据是否导入
+def getDataLastUpdated(dbname, tbname, idate){
+    if (existsTable(dbname, tbname)){
+        if(["TradDay" in loadTable(dbname, tbname).columnNames()]){
+            num = exec count(*) from loadTable(dbname, tbname) where date(TradDay) = idate
+        }else{
+            num = exec count(*) from loadTable(dbname, tbname) where date(tradeTime) = idate
+        }
+        if (num > 0){
+            flag = (exec physicalIndex  from listTables(dbname) where tableName == tbname)[0]
+            res = select * from rpc(getControllerAlias(), getClusterChunksStatus) where file.endsWith("/" + flag) and file.startsWith(dbname[5:])
+            lastUpdated = (exec max(lastUpdated) from res)[0]
+        } else {
+            lastUpdated = NULL
+        }
+    } else {
+        lastUpdated = NULL
+    }
+    return lastUpdated
+}
+
+// 测试用例：导入股票委托
+// @testing: case = "导入股票委托"
+def loadEntrustStock(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tl_test"
+	tbname = "entrust"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLEntrustStock(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLEntrustStock(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+idate = 2023.02.06
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tl_test"
+tbname = "entrust"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+//submitJob("load", "load", loadEntrustStock{startDate, endDate, loadType})
+loadEntrustStock(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入股票快照
+@testing: case = "导入股票快照"
+def loadSnapshotStock(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tl_test"
+	tbname = "snapshot"
+	fileDir = "/hdd/hdd3/customer/tlData"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLSnapshotStock(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLSnapshotStock(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tl_test"
+tbname = "snapshot"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+submitJob("load", "load", loadSnapshotStock{startDate, endDate, loadType})
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入股票成交
+@testing: case = "导入股票成交"
+def loadTradeStock(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tl_test"
+	tbname = "trade"
+	fileDir = "/hdd/hdd3/customer/tlData"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLTradeStock(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLTradeStock(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tl_test"
+tbname = "trade"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+submitJob("load", "load", loadTradeStock{startDate, endDate, loadType})
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入指数数据
+@testing: case = "导入指数数据"
+def loadIndex(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlExtra_test"
+	tbname = "index"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLIndex(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLIndex(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tlExtra_test"
+tbname = "index"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadIndex(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入盘后数据
+@testing: case = "导入盘后数据"
+def loadAfterTrade(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlExtra_test"
+	tbname = "afterTrade"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLAfterTrade(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLAfterTrade(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.07
+endDate = 2023.02.07
+dbname = "dfs://level2_tlExtra_test"
+tbname = "afterTrade"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadAfterTrade(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入深交所成交量统计指标数据
+@testing: case = "导入深交所成交量统计指标数据"
+def loadSZTradeStat(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlExtra_test"
+	tbname = "szTradeStat"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLSzTradeStat(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLSzTradeStat(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.07
+endDate = 2023.02.07
+dbname = "dfs://level2_tlExtra_test"
+tbname = "szTradeStat"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadSZTradeStat(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入ETF数据
+@testing: case = "导入ETF数据"
+def loadETFBuySell(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlETF_test"
+	tbname = "etfSellBuy"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLETFBuySell(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLETFBuySell(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.07
+endDate = 2023.02.07
+dbname = "dfs://level2_tlETF_test"
+tbname = "etfSellBuy"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+// lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+// loadETFBuySell(startDate, endDate, loadType)
+// lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+// assert "数据成功导入",
+// !isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入 equity 因子数据
+@testing: case = "导入 equity 因子数据"
+def loadEquityMf(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tl_test"
+	tbname = "equityMf"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLEquityMf(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLEquityMf(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.10.17
+endDate = 2023.10.17
+dbname = "dfs://level2_tl_test"
+tbname = "equityMf"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadEquityMf(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入 equity 价格 1-5 分钟线数据
+@testing: case = "导入 equity 价格 1-5 分钟线数据"
+def loadEquity1_5Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlEquity1_5Min_test"
+	tbname = ["price1Min", "price3Min", "price5Min"]
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLEquity1_5Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLEquity1_5Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.03.25
+endDate = 2024.03.25
+dbname = "dfs://level2_tlEquity1_5Min_test"
+tbname = ["price1Min", "price3Min", "price5Min"]
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname[0], startDate)
+loadEquity1_5Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname[0], startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入 equity 价格 15-60分钟线数据
+@testing: case = "导入 equity 价格 15-60分钟线数据"
+def loadEquity15_60Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlEquity15_60Min_test"
+	tbname = ["price15Min", "price30Min", "price60Min"]
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLEquity15_60Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLEquity15_60Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.03.25
+endDate = 2024.03.25
+dbname = "dfs://level2_tlEquity15_60Min_test"
+tbname = ["price15Min", "price30Min", "price60Min"]
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname[0], startDate)
+loadEquity15_60Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname[0], startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入 bond 价格 1-5 分钟线数据
+@testing: case = "导入 bond 价格 1-5 分钟线数据"
+def loadBond1_5Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlBond1_5Min_test"
+	tbname = ["price1Min", "price3Min", "price5Min"]
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLBond1_5Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLBond1_5Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.03.25
+endDate = 2024.03.25
+dbname = "dfs://level2_tlBond1_5Min_test"
+tbname = ["price1Min", "price3Min", "price5Min"]
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname[0], startDate)
+loadBond1_5Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname[0], startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入 bond 价格 15-60分钟线数据
+@testing: case = "导入 bond 价格 15-60分钟线数据"
+def loadBond15_60Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlBond15_60Min_test"
+	tbname = ["price15Min", "price30Min", "price60Min"]
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLBond15_60Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLBond15_60Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.03.25
+endDate = 2024.03.25
+dbname = "dfs://level2_tlBond15_60Min_test"
+tbname = ["price15Min", "price30Min", "price60Min"]
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname[0], startDate)
+loadBond15_60Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname[0], startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入 idx 价格 1-5 分钟线数据
+@testing: case = "导入 idx 价格 1-5 分钟线数据"
+def loadIdx1_5Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlIdx1_5Min_test"
+	tbname = ["price1Min", "price3Min", "price5Min"]
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLIdx1_5Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLIdx1_5Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.03.25
+endDate = 2024.03.25
+dbname = "dfs://level2_tlIdx1_5Min_test"
+tbname = ["price1Min", "price3Min", "price5Min"]
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname[0], startDate)
+loadIdx1_5Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname[0], startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入 idx 价格 15-60分钟线数据
+@testing: case = "导入 idx 价格 15-60分钟线数据"
+def loadIdx15_60Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlIdx15_60Min_test"
+	tbname = ["price15Min", "price30Min", "price60Min"]
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLIdx15_60Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLIdx15_60Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.03.25
+endDate = 2024.03.25
+dbname = "dfs://level2_tlIdx15_60Min_test"
+tbname = ["price15Min", "price30Min", "price60Min"]
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname[0], startDate)
+loadIdx15_60Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname[0], startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入债券委托
+@testing: case = "导入债券委托"
+def loadEntrustBond(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlBond_test"
+	tbname = "entrust"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLEntrustBond(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLEntrustBond(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.07
+endDate = 2023.02.07
+dbname = "dfs://level2_tlBond_test"
+tbname = "entrust"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadEntrustBond(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入债券快照
+@testing: case = "导入债券快照"
+def loadSnapshotBond(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlBond_test"
+	tbname = "snapshot"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLSnapshotBond(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLSnapshotBond(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tlBond_test"
+tbname = "snapshot"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadSnapshotBond(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入债券成交
+@testing: case = "导入债券成交"
+def loadTradeBond(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlBond_test"
+	tbname = "trade"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLTradeBond(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLTradeBond(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tlBond_test"
+tbname = "trade"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadTradeBond(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入可转债委托
+@testing: case = "导入可转债委托"
+def loadEntrustCbond(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlCbond_test"
+	tbname = "entrust"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLEntrustCbond(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLEntrustCbond(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tlCbond_test"
+tbname = "entrust"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadEntrustCbond(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入可转债快照
+@testing: case = "导入可转债快照"
+def loadSnapshotCbond(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlCbond_test"
+	tbname = "snapshot"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLSnapshotCbond(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLSnapshotCbond(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tlCbond_test"
+tbname = "snapshot"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadSnapshotCbond(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入可转债成交
+@testing: case = "导入可转债成交"
+def loadTradeCbond(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlCbond_test"
+	tbname = "trade"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLTradeCbond(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLTradeCbond(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+dbname = "dfs://level2_tlCbond_test"
+tbname = "trade"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadTradeCbond(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期货tick数据
+@testing: case = "导入期货tick数据"
+def loadFutTick(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutOptTick_test"
+	tbname = "futureTick"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFutTick(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFutTick(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.01.05
+endDate = 2024.01.05
+dbname = "dfs://level2_tlFutOptTick_test"
+tbname = "futureTick"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFutTick(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期货组合行情
+@testing: case = "导入期货组合行情"
+def loadFutCmb(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutOptOthers_test"
+	tbname = "futureCmb"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFutCmb(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFutCmb(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.01.05
+endDate = 2024.01.05
+dbname = "dfs://level2_tlFutOptOthers_test"
+tbname = "futureCmb"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFutCmb(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期货最优价十笔委托
+@testing: case = "导入期货最优价十笔委托"
+def loadFutOrderq(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutOptOthers_test"
+	tbname = "futureOrderq"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFutOrderq(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFutOrderq(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.01.05
+endDate = 2024.01.05
+dbname = "dfs://level2_tlFutOptOthers_test"
+tbname = "futureOrderq"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFutOrderq(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期货成交量统计
+@testing: case = "导入期货成交量统计"
+def loadFutTqs(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutOptOthers_test"
+	tbname = "futureTqs"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFutTqs(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFutTqs(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.01.05
+endDate = 2024.01.05
+dbname = "dfs://level2_tlFutOptOthers_test"
+tbname = "futureTqs"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFutTqs(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期权tick行情
+@testing: case = "导入期权tick行情"
+def loadOptTick(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutOptTick_test"
+	tbname = "optionTick"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLOptTick(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLOptTick(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.01.05
+endDate = 2024.01.05
+dbname = "dfs://level2_tlFutOptTick_test"
+tbname = "optionTick"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadOptTick(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期权最优价十笔委托
+@testing: case = "导入期权最优价十笔委托"
+def loadOptOrderq(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutOptOthers_test"
+	tbname = "optionOrderq"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLOptOrderq(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLOptOrderq(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.01.05
+endDate = 2024.01.05
+dbname = "dfs://level2_tlFutOptOthers_test"
+tbname = "optionOrderq"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadOptOrderq(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期权成交量统计
+@testing: case = "导入期权成交量统计"
+def loadOptTqs(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutOptOthers_test"
+	tbname = "optionTqs"
+	fileDir = "/hdd/hdd3/customer/tlData/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLOptTqs(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLOptTqs(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.01.05
+endDate = 2024.01.05
+dbname = "dfs://level2_tlFutOptOthers_test"
+tbname = "optionTqs"
+fileDir = "/hdd/hdd3/customer/tlData/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadOptTqs(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入ccfx L1
+@testing: case = "导入ccfx L1"
+def loadFutL1(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutL1_test"
+	tbname = "ccfxL1"
+	fileDir = "/hdd/hdd3/customer/tlData/L1_data/future/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFutL1(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFutL1(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.07.22
+endDate = 2024.07.22
+dbname = "dfs://level2_tlFutL1_test"
+tbname = "ccfxL1"
+fileDir = "/hdd/hdd3/customer/tlData/L1_data/future/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFutL1(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入ccfx 分钟线
+@testing: case = "导入ccfx 分钟线"
+def loadFutMin1(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://level2_tlFutMins_test"
+	tbname = "min1"
+	fileDir = "/hdd/hdd3/customer/tlData/L1_data/future/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFutMin1(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFutMin1(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.07.19
+endDate = 2024.07.19
+dbname = "dfs://level2_tlFutMins_test"
+tbname = "min1"
+fileDir = "/hdd/hdd3/customer/tlData/L1_data/future/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFutMin1(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+
+// 测试用例：导入期货1-60分钟线
+@testing: case = "导入期货1分钟线"
+// 导入期货1分钟线
+def loadFut1Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://futureMin1_5_test"
+	tbname = "futureMin1"
+	fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFut1Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFut1Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.07.16
+endDate = 2024.07.16
+dbname = "dfs://futureMin1_5_test"
+tbname = "futureMin1"
+fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFut1Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+// 导入期货3分钟线
+@testing: case = "导入期货3分钟线"
+def loadFut3Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://futureMin1_5_test"
+	tbname = "futureMin3"
+	fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFut3Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFut3Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.02.29
+endDate = 2024.02.29
+dbname = "dfs://futureMin1_5_test"
+tbname = "futureMin3"
+fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFut3Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+// 导入期货5分钟线
+@testing: case = "导入期货5分钟线"
+def loadFut5Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://futureMin1_5_test"
+	tbname = "futureMin5"
+	fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFut5Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFut5Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.07.16
+endDate = 2024.07.16
+dbname = "dfs://futureMin1_5_test"
+tbname = "futureMin5"
+fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFut5Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+// 导入期货15分钟线
+@testing: case = "导入期货15分钟线"
+def loadFut15Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://futureMin15_60_test"
+	tbname = "futureMin15"
+	fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFut15Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFut15Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.07.16
+endDate = 2024.07.16
+dbname = "dfs://futureMin15_60_test"
+tbname = "futureMin15"
+fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFut15Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+// 导入期货30分钟线
+@testing: case = "导入期货30分钟线"
+def loadFut30Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://futureMin15_60_test"
+	tbname = "futureMin30"
+	fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFut30Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFut30Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.07.16
+endDate = 2024.07.16
+dbname = "dfs://futureMin15_60_test"
+tbname = "futureMin30"
+fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFut30Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1
+
+// 导入期货60分钟线
+@testing: case = "导入期货60分钟线"
+def loadFut60Min(startDate, endDate, loadType){
+	// 设定参数
+	userName = "admin" 
+	userPassword = "123456"
+	dbname = "dfs://futureMin15_60_test"
+	tbname = "futureMin60"
+	fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+	
+	// 增量导入
+	if(loadType == "daily"){
+		idate = today()
+		infoTb = loadTLFut60Min(userName, userPassword, idate, idate, dbname, tbname, fileDir, loadType)
+	}
+	// 批量导入
+	else if (loadType == "batch"){
+		infoTb = loadTLFut60Min(userName, userPassword, date(startDate), date(endDate), dbname, tbname, fileDir, loadType)
+	}
+	return infoTb
+}
+
+startDate = 2024.07.16
+endDate = 2024.07.16
+dbname = "dfs://futureMin15_60_test"
+tbname = "futureMin60"
+fileDir = "/hdd/hdd8/ymchen/ddbs/tmp/"
+loadType = "batch"
+
+lastUpdated1 = getDataLastUpdated(dbname, tbname, startDate)
+loadFut60Min(startDate, endDate, loadType)
+lastUpdated2 = getDataLastUpdated(dbname, tbname, startDate)
+assert "数据成功导入",
+!isNull(lastUpdated2) and lastUpdated2 > lastUpdated1

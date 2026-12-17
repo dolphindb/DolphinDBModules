@@ -1,0 +1,366 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLEquity
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_prepare"
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_equity_mf"
+tableName = "equityMf"
+filePath = DATA_DIR + "/TLData/TLDataEquityMf/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_num_of_args_less_than_8", syntaxError = 1
+loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_num_of_args_more_than_8", syntaxError = 1
+loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("tlEquityMfUser1") } catch(err) { print(err) }
+go
+
+createUser("tlEquityMfUser1", "123456")
+
+loadTLEquityMf("tlEquityMfUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// Date range
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_endDate_less_than_startDate", exception = 1
+loadTLEquityMf(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_date_range_without_trade_date", exception = 1
+loadTLEquityMf(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, loadType)
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_NULL", exception = 1
+loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, NULL, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_date", exception = 1
+loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_string_vector", exception = 1
+loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_unexists", exception = 1
+loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_missing_file", exception = 1
+// No equity_mf20230203.txt or corresponding ZIP archive.
+loadTLEquityMf(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_invalid_content", exception = 1
+// Invalid binary content in equity_mf20230202.txt.
+loadTLEquityMf(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_schema_not_match", exception = 1
+// Missing columns in equity_mf20230201.txt.
+loadTLEquityMf(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType)
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_filePath_colType_not_match", exception = 1
+// All 38 columns are present and separated by tabs.
+// inflowS contains invalid numeric text.
+// loadTLEquityMf(userName, password, 2023.02.16, 2023.02.16, dbname, tableName, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_empty_file", exception = 1
+// Zero-byte equity_mf20230209.txt.
+loadTLEquityMf(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, loadType)
+
+
+// loadType
+// Invalid values are expected to raise exceptions.
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_loadType_NULL", exception = 1
+// loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, filePath, NULL)
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_loadType_int", exception = 1
+// loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, filePath, 1)
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_loadType_string_vector", exception = 1
+// loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"])
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_loadType_unsupported_value", exception = 1
+// loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, filePath, "bat")
+
+
+// Single-day / multi-day imports
+// Source dataDate must match the corresponding file date.
+// Prepare 99 records per day.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.TradeTime == 2023.02.06)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where TradeTime = 2023.02.06) == 99
+assert 3, (exec count(*) from re where TradeTime = 2023.02.07) == 99
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+assert 1, re.size() == 99
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+assert 2, re.size() == 99
+
+
+// Reimporting one day preserves another day.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_reimport_one_day_preserves_other_day"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where TradeTime = 2023.02.06) == 99
+assert 3, (exec count(*) from re where TradeTime = 2023.02.07) == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "daily")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLEquityMf(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+
+
+// Data size
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLEquityMf(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2000 records in equity_mf20230213.txt.
+r = loadTLEquityMf(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_more_than_2000000_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2100000 records in equity_mf20230214.txt.
+r = loadTLEquityMf(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2100000
+
+
+// Duplicate source records are retained.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 source records: two identical copies of each of 99 records.
+r = loadTLEquityMf(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Source date and time are stored separately.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_date_time_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// dataDate=2023.02.22, dataTime=09:30:01, ticker="000001".
+r = loadTLEquityMf(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.TradeTime[0] == 2023.02.22
+assert 3, re.dataTime[0] == 09:30:01
+assert 4, re.ticker[0] == "000001"
+
+
+// Source field mapping
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// dataDate=2023.02.23, dataTime=09:30:00,
+// ticker="000001", exchangeCD="XSHE".
+// The 18 DOUBLE fields, in source schema order, are 1.125..18.125.
+// The 16 INT fields, in source schema order, are 101..116.
+r = loadTLEquityMf(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.TradeTime[0] == 2023.02.23
+assert 3, re.dataTime[0] == 09:30:00
+assert 4, re.ticker[0] == "000001"
+assert 5, re.exchangeCD[0] == "XSHE"
+assert 6, re.inflowS[0] == 1.125
+assert 7, re.inflowM[0] == 2.125
+assert 8, re.inflowL[0] == 3.125
+assert 9, re.inflowXL[0] == 4.125
+assert 10, re.outflowS[0] == 5.125
+assert 11, re.outflowM[0] == 6.125
+assert 12, re.outflowL[0] == 7.125
+assert 13, re.outflowXL[0] == 8.125
+assert 14, re.netflowS[0] == 9.125
+assert 15, re.netflowSpct[0] == 10.125
+assert 16, re.netflowM[0] == 11.125
+assert 17, re.netflowMpct[0] == 12.125
+assert 18, re.netflowL[0] == 13.125
+assert 19, re.netflowLpct[0] == 14.125
+assert 20, re.netflowXL[0] == 15.125
+assert 21, re.netflowXLpct[0] == 16.125
+assert 22, re.netflowT[0] == 17.125
+assert 23, re.netflowTpct[0] == 18.125
+assert 24, re.buyVolumeS[0] == 101
+assert 25, re.buyVolumeM[0] == 102
+assert 26, re.buyVolumeL[0] == 103
+assert 27, re.buyVolumeXL[0] == 104
+assert 28, re.sellVolumeS[0] == 105
+assert 29, re.sellVolumeM[0] == 106
+assert 30, re.sellVolumeL[0] == 107
+assert 31, re.sellVolumeXL[0] == 108
+assert 32, re.buyOrderS[0] == 109
+assert 33, re.buyOrderM[0] == 110
+assert 34, re.buyOrderL[0] == 111
+assert 35, re.buyOrderXL[0] == 112
+assert 36, re.sellOrderS[0] == 113
+assert 37, re.sellOrderM[0] == 114
+assert 38, re.sellOrderL[0] == 115
+assert 39, re.sellOrderXL[0] == 116
+
+
+// Zero money-flow statistics
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLEquityMf_zero_statistics"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record: all 18 DOUBLE and 16 INT statistics are zero.
+r = loadTLEquityMf(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.inflowS[0] == 0
+assert 3, re.outflowS[0] == 0
+assert 4, re.netflowT[0] == 0
+assert 5, re.netflowTpct[0] == 0
+assert 6, re.buyVolumeS[0] == 0
+assert 7, re.sellVolumeS[0] == 0
+assert 8, re.buyOrderS[0] == 0
+assert 9, re.sellOrderS[0] == 0
+
+

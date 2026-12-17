@@ -1,0 +1,159 @@
+module ImportTLData::processExtra
+
+/*
+ * @Brief: Schemas and transformations for index, after-hours and statistics data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+
+// 用于处理指数数据及盘后数据
+
+// 上交所指数
+def schemaShIndex(){
+    name = `UpdateTime`DataStatus`SecurityID`PreCloseIndex`OpenIndex`Turnover`HighIndex`LowIndex`LastIndex`TradeTime`TradeVolume`CloseIndex`LocalTime`SeqNo
+    typeString = `TIME`INT`SYMBOL`DOUBLE`DOUBLE`LONG`DOUBLE`DOUBLE`DOUBLE`TIME`LONG`DOUBLE`TIME`INT
+    return table(name,typeString)
+}
+
+// 上交所盘后固定价格交易行情， 目前仅涵盖科创板股票， 包含以收盘价报价交易的成交情况、 委托情况（买卖一档委托明细）与撤单情况
+def schema4160(){
+    name = `TradeTime`SecurityID`ImageStatus`ClosePx`InstrumentStatus`NumTrades`TotalVolumeTrade`TotalValueTrade`TotalBidQty`TotalOfferQty`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawSellNumber`WithdrawSellAmount`Bid1_OrderQty`Bid1_NumOrders`Bid1_Orders50`Offer1_OrderQty`Offer1_NumOrders`Offer1_Orders50`LocalTime`SeqNo
+    typeString = `TIME`INT`INT`DOUBLE`SYMBOL`INT`LONG`DOUBLE`LONG`LONG`LONG`DOUBLE`LONG`DOUBLE`LONG`LONG`STRING`LONG`LONG`STRING`TIME`INT
+    return table(name,typeString)
+}
+
+// 深交所指数行情
+def schema6290(){
+    name = `TradeTime`MDStreamID`SecurityID`SecurityIDSource`TradingPhaseCode`TurnNum`TradeVolume`Turnover`LastIndex`PreCloseIndex`OpenIndex`HighIndex`LowIndex`LocalTime`SeqNo
+    typeString = `TIME`INT`INT`INT`SYMBOL`INT`LONG`LONG`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`TIME`INT
+    return table(name,typeString)
+}
+
+// 深交所成交量统计指标行情
+def schema6300(){
+    name = `TradeTime`MDStreamID`SecurityID`SecurityIDSource`TradingPhaseCode`PreCloPrice`TurnNum`Volume`Turnover`StockNum`LocalTime`SeqNo
+    typeString = `TIME`INT`INT`INT`SYMBOL`DOUBLE`LONG`LONG`DOUBLE`LONG`TIME`INT
+    return table(name,typeString)
+}
+
+// 深交所盘后定价交易业务行情，分为以成交价和以成交量加权平均价交易的两类行情， 包含成交总量、 成交总额、成交笔数与买卖十档的委托量
+def schema6310(){
+    name = `TradeTime`MDStreamID`SecurityID`SecurityIDSource`TradingPhaseCode`PreCloPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5`AskPrice6`AskVolume6`AskPrice7`AskVolume7`AskPrice8`AskVolume8`AskPrice9`AskVolume9`AskPrice10`AskVolume10`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`BidPrice6`BidVolume6`BidPrice7`BidVolume7`BidPrice8`BidVolume8`BidPrice9`BidVolume9`BidPrice10`BidVolume10`LocalTime`SeqNo
+    typeString = `TIME`INT`SYMBOL`INT`SYMBOL`DOUBLE`LONG`LONG`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`TIME`INT
+    return table(name,typeString)
+}
+
+/*----------------- 处理字段函数 ----------------------------- */
+
+def processShIndex(dateFile, mutable t, dataRange){
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(loadDate, t.UpdateTime))
+    n1 = t.size()
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set TradingPhaseCode = symbol(take(string(NULL),n1))
+    update t set TurnNum = int(NULL)
+
+    t = select Market,TradeTime,DataStatus,MDStreamID,SecurityIDSource,TradingPhaseCode,SecurityID,PreCloseIndex,OpenIndex,HighIndex,LowIndex,LastIndex,CloseIndex,TradeVolume,Turnover,LocalTime,SeqNo from t where isDuplicated([DataStatus, SecurityID, PreCloseIndex, OpenIndex, Turnover, HighIndex, LowIndex, LastIndex, TradeTime, TradeVolume,CloseIndex,SeqNo], FIRST) = false
+
+    t,n2 = filterData(t, dataRange, `sh)
+    return t,n1,n2
+}
+
+def process4160(dateFile, mutable t, dataRange){
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(loadDate, t.TradeTime))
+    t.replaceColumn!(`SecurityID,symbol(string(t.SecurityID)))
+
+    n1 = t.size()
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set PreCloPrice = double(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set TradingPhaseCode = symbol(take(string(NULL),n1))
+
+    update t set Askprice1 = double(NULL),Askprice2 = double(NULL),Askprice3 = double(NULL),Askprice4 = double(NULL),Askprice5 = double(NULL),Askprice6 = double(NULL),Askprice7 = double(NULL),Askprice8 = double(NULL),Askprice9 = double(NULL),Askprice10 = double(NULL)
+
+    update t set AskVolume1 = long(NULL),AskVolume2 = long(NULL),AskVolume3 = long(NULL),AskVolume4 = long(NULL),AskVolume5 = long(NULL),AskVolume6 = long(NULL),AskVolume7 = long(NULL),AskVolume8 = long(NULL),AskVolume9 = long(NULL),AskVolume10 = long(NULL)
+
+    update t set BidPrice1 = double(NULL),BidPrice2 = double(NULL),BidPrice3 = double(NULL),BidPrice4 = double(NULL),BidPrice5 = double(NULL),BidPrice6 = double(NULL),BidPrice7 = double(NULL),BidPrice8 = double(NULL),BidPrice9 = double(NULL),BidPrice10 = double(NULL)
+
+    update t set BidVolume1 = long(NULL),BidVolume2 = long(NULL),BidVolume3 = long(NULL),BidVolume4 = long(NULL),BidVolume5 = long(NULL),BidVolume6 = long(NULL),BidVolume7 = long(NULL),BidVolume8 = long(NULL),BidVolume9 = long(NULL),BidVolume10 = long(NULL)
+
+    t = select Market,TradeTime,MDStreamID,SecurityIDSource,TradingPhaseCode,SecurityID,PreCloPrice,NumTrades,TotalVolumeTrade,TotalValueTrade,fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6,AskPrice7,AskPrice8,AskPrice9,AskPrice10) as AskPrices,fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as AskVolumes,fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrices,fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidVolumes,Bid1_NumOrders,Bid1_OrderQty,Bid1_Orders50,ClosePx,ImageStatus,InstrumentStatus,Offer1_NumOrders,Offer1_OrderQty,Offer1_Orders50,TotalBidQty,TotalOfferQty,WithdrawBuyAmount,WithdrawBuyNumber,WithdrawSellAmount,WithdrawSellNumber,LocalTime,SeqNo from t where isDuplicated([TradeTime, SecurityID, ImageStatus, ClosePx, InstrumentStatus, NumTrades, TotalVolumeTrade, TotalValueTrade,TotalBidQty,TotalOfferQty,WithdrawBuyNumber,WithdrawBuyAmount,WithdrawSellNumber,WithdrawSellAmount,Bid1_OrderQty,Bid1_NumOrders,Bid1_Orders50,Offer1_OrderQty,Offer1_NumOrders,Offer1_Orders50,SeqNo], FIRST) = false
+
+    t,n2 = filterData(t, dataRange, `sh)
+    return t,n1,n2
+}
+
+def process6290(dateFile, mutable t, dataRange){
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(loadDate, t.TradeTime))
+    t.replaceColumn!(`SecurityID,symbol(string(t.SecurityID)))
+    n1 = t.size()
+    update t set Market = `sz
+    update t set CloseIndex = double(NULL)
+    update t set DataStatus = int(NULL)
+
+    t = select Market,TradeTime,DataStatus,MDStreamID,SecurityIDSource,TradingPhaseCode,SecurityID,PreCloseIndex,OpenIndex,HighIndex,LowIndex,LastIndex,CloseIndex,TradeVolume,Turnover,LocalTime,SeqNo from t where isDuplicated([MDStreamID, SecurityID, SecurityIDSource, TradingPhaseCode, TurnNum, TradeVolume, Turnover, LastIndex, PreCloseIndex, HighIndex,LowIndex,SeqNo], FIRST) = false
+
+    t,n2 = filterData(t, dataRange, `sz)
+    return t,n1,n2
+}
+
+def process6300(dateFile,mutable t,dataRange){
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(loadDate, t.TradeTime))
+    t.replaceColumn!(`SecurityID,symbol(string(t.SecurityID)))
+
+    n1 = t.size()
+    update t set Market = `sz
+
+    t = select * from t where isDuplicated([TradeTime, MDStreamID, SecurityID, SecurityIDSource, TradingPhaseCode, PreCloPrice, TurnNum, Volume,Turnover,StockNum,LocalTime,SeqNo], FIRST) = false
+
+    t,n2 = filterData(t, dataRange, `sz)
+    return t,n1,n2
+}
+
+def process6310(dateFile,mutable t,dataRange){
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(loadDate, t.TradeTime))
+    n1 = t.size()
+    update t set Market = `sz
+    update t set Bid1_NumOrders = long(NULL)
+    update t set Bid1_OrderQty = long(NULL)
+    update t set Bid1_Orders50 = string(NULL)
+    update t set ClosePx = double(NULL)
+    update t set ImageStatus = int(NULL)
+    update t set InstrumentStatus = symbol(take(string(NULL),n1))
+    update t set Offer1_NumOrders = long(NULL)
+    update t set Offer1_OrderQty = long(NULL)
+    update t set Offer1_Orders50 = string(NULL)
+    update t set TotalBidQty = long(NULL)
+    update t set TotalOfferQty = long(NULL)
+    update t set WithdrawBuyAmount = double(NULL)
+    update t set WithdrawBuyNumber = long(NULL)
+    update t set WithdrawSellAmount = double(NULL)
+    update t set WithdrawSellNumber = long(NULL)
+
+
+    t = select Market,TradeTime,MDStreamID,SecurityIDSource,TradingPhaseCode,SecurityID,PreCloPrice,NumTrades,TotalVolumeTrade,TotalValueTrade,fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6,AskPrice7,AskPrice8,AskPrice9,AskPrice10) as AskPrices,fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as AskVolumes,fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrices,fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidVolumes,Bid1_NumOrders,Bid1_OrderQty,Bid1_Orders50,ClosePx,ImageStatus,InstrumentStatus,Offer1_NumOrders,Offer1_OrderQty,Offer1_Orders50,TotalBidQty,TotalOfferQty,WithdrawBuyAmount,WithdrawBuyNumber,WithdrawSellAmount,WithdrawSellNumber,LocalTime,SeqNo from t where isDuplicated([TradeTime, MDStreamID, SecurityID, SecurityIDSource, TradingPhaseCode, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6,AskPrice7,AskPrice8,AskPrice9,AskPrice10,AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10,BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10,BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10,SeqNo], FIRST) = false
+
+    t,n2 = filterData(t, dataRange, `sz)
+    return t,n1,n2
+}

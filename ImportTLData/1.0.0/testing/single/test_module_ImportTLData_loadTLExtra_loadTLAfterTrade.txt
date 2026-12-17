@@ -1,0 +1,500 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLExtra
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_prepare"
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_after_trade"
+tableName = "afterTrade"
+filePath = DATA_DIR + "/TLData/TLDataAfterTrade/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_num_of_args_less_than_8", syntaxError = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_num_of_args_more_than_9", syntaxError = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz", 1)
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("tlAfterTradeUser1") } catch(err) { print(err) }
+go
+
+createUser("tlAfterTradeUser1", "123456")
+
+loadTLAfterTrade("tlAfterTradeUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// Date range
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_endDate_less_than_startDate", exception = 1
+loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_date_range_without_trade_date", exception = 1
+loadTLAfterTrade(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, loadType, "sz")
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_NULL", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, NULL, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_date", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_string_vector", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_unexists", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_missing_file_all", exception = 1
+// No required CSV files or ZIP archives on this date.
+loadTLAfterTrade(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "all")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_missing_file_sh", exception = 1
+loadTLAfterTrade(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_missing_file_sz", exception = 1
+loadTLAfterTrade(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_not_csv", exception = 1
+// Invalid content in 20230202/mdl_6_31_0.csv.
+loadTLAfterTrade(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_schema_not_match", exception = 1
+// Missing columns in 20230201/mdl_6_31_0.csv.
+loadTLAfterTrade(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_filePath_colType_not_match", exception = 1
+// Invalid numeric data in 20230201/mdl_4_16_0.csv.
+// loadTLAfterTrade(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_empty_file", exception = 1
+// Zero-byte 20230209/mdl_6_31_0.csv.
+loadTLAfterTrade(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, loadType, "sz")
+
+
+// loadType
+// Invalid values are expected to raise exceptions.
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_loadType_NULL", exception = 1
+// loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, NULL, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_loadType_int", exception = 1
+// loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, 1, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_loadType_string_vector", exception = 1
+// loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"], "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_loadType_unsupported_value", exception = 1
+// loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, "bat", "sz")
+
+
+// exchange
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_NULL", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, NULL)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_int", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, 1)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_string_vector", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, ["sz", "sh"])
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_unsupported_value", exception = 1
+loadTLAfterTrade(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "hello")
+
+
+// Dates before source mappings exist
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_sz_before_supported_date", exception = 1
+loadTLAfterTrade(userName, password, 2016.05.06, 2016.05.06, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_sh_before_supported_date", exception = 1
+loadTLAfterTrade(userName, password, 2019.07.24, 2019.07.24, dbname, tableName, filePath, loadType, "sh")
+
+
+// Single-day / multi-day imports
+// Prepare 99 distinct output records per day.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == 2023.02.06)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 1, re.size() == 99
+
+r = loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 2, re.size() == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "daily", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Exchange selection
+// Prepare 99 distinct records per exchange on 20230208.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_sh"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sh")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_sz"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_exchange_default"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+
+// Reimporting one exchange preserves the other exchange.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_reimport_sz_preserves_sh"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "all")
+r = loadTLAfterTrade(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+
+// Data size
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLAfterTrade(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2000 distinct records in 20230213/mdl_4_16_0.csv.
+r = loadTLAfterTrade(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_more_than_2000000_rows"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+// // 2100000 distinct records in 20230214/mdl_4_16_0.csv.
+// r = loadTLAfterTrade(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch", "sh")
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2100000
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_submitJob"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+// // Initialize the database and table.
+// loadTLAfterTrade(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+// job3 = submitJob("loadTLAfterTrade_job3", "", loadTLAfterTrade, userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sh")
+// job2 = submitJob("loadTLAfterTrade_job2", "", loadTLAfterTrade, userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch", "sh")
+
+// getJobReturn(job2, true)
+// getJobReturn(job3, true)
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2001
+
+// Duplicate records
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_sz_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 source records: two identical copies of each of 99 records.
+// SeqNo remains identical within each pair.
+r = loadTLAfterTrade(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_sh_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 source records: two identical copies of each of 99 records.
+// SeqNo remains identical within each pair.
+r = loadTLAfterTrade(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Shenzhen ten-level quote arrays
+// 深圳源文件中分开的买卖十档字段，是否按档位顺序正确转换为数组列
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_sz_quote_arrays"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record in mdl_6_31_0.csv:
+// AskPrice1..10 = 1..10, AskVolume1..10 = 101..110,
+// BidPrice1..10 = 11..20, BidVolume1..10 = 201..210.
+r = loadTLAfterTrade(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.AskPrices.row(0).size() == 10
+
+
+// Shenzhen source values and supplemental fields
+// 深圳盘后行情导入后，源字段是否正确映射，以及上海专有字段是否补为 NULL
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_sz_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// TradeTime=15:05:00.000, MDStreamID=10, SecurityID="300001",
+// SecurityIDSource=102, TradingPhaseCode="T0", PreCloPrice=10.5,
+// NumTrades=3, TotalVolumeTrade=200, TotalValueTrade=2200,
+// LocalTime=15:05:00.100, SeqNo=7.
+// All ten-level price and volume fields are valid.
+r = loadTLAfterTrade(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.Market[0] == "sz"
+assert 3, re.SecurityID[0] == "300001"
+assert 4, re.TradeTime[0] == 2023.02.23T15:05:00.000
+assert 5, re.MDStreamID[0] == 10
+assert 6, re.SecurityIDSource[0] == 102
+assert 7, re.TradingPhaseCode[0] == "T0"
+assert 8, re.PreCloPrice[0] == 10.5
+assert 9, re.NumTrades[0] == 3
+assert 10, re.TotalVolumeTrade[0] == 200
+assert 11, re.TotalValueTrade[0] == 2200
+assert 12, re.LocalTime[0] == 15:05:00.100
+assert 13, re.SeqNo[0] == 7
+assert 14, isNull(re.ClosePx[0])
+assert 15, isNull(re.ImageStatus[0])
+assert 16, isNull(re.InstrumentStatus[0])
+assert 17, isNull(re.Bid1_NumOrders[0])
+assert 18, isNull(re.Bid1_OrderQty[0])
+assert 19, isNull(re.Bid1_Orders50[0])
+assert 20, isNull(re.Offer1_NumOrders[0])
+assert 21, isNull(re.Offer1_OrderQty[0])
+assert 22, isNull(re.Offer1_Orders50[0])
+assert 23, isNull(re.TotalBidQty[0])
+assert 24, isNull(re.TotalOfferQty[0])
+assert 25, isNull(re.WithdrawBuyAmount[0])
+assert 26, isNull(re.WithdrawBuyNumber[0])
+assert 27, isNull(re.WithdrawSellAmount[0])
+assert 28, isNull(re.WithdrawSellNumber[0])
+
+
+// Shanghai source values and supplemental fields
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLAfterTrade_sh_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// TradeTime=15:05:00.000, SecurityID=688001, ImageStatus=1,
+// ClosePx=10.5, InstrumentStatus="T", NumTrades=3,
+// TotalVolumeTrade=200, TotalValueTrade=2100,
+// TotalBidQty=300, TotalOfferQty=400,
+// WithdrawBuyNumber=2, WithdrawBuyAmount=100,
+// WithdrawSellNumber=3, WithdrawSellAmount=150,
+// Bid1_OrderQty=500, Bid1_NumOrders=2, Bid1_Orders50="100|400",
+// Offer1_OrderQty=600, Offer1_NumOrders=2, Offer1_Orders50="200|400",
+// LocalTime=15:05:00.100, SeqNo=8.
+r = loadTLAfterTrade(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.Market[0] == "sh"
+assert 3, re.SecurityID[0] == "688001"
+assert 4, re.TradeTime[0] == 2023.02.24T15:05:00.000
+assert 5, re.ClosePx[0] == 10.5
+assert 6, re.ImageStatus[0] == 1
+assert 7, re.InstrumentStatus[0] == "T"
+assert 8, re.NumTrades[0] == 3
+assert 9, re.TotalVolumeTrade[0] == 200
+assert 10, re.TotalValueTrade[0] == 2100
+assert 11, re.TotalBidQty[0] == 300
+assert 12, re.TotalOfferQty[0] == 400
+assert 13, re.WithdrawBuyNumber[0] == 2
+assert 14, re.WithdrawBuyAmount[0] == 100
+assert 15, re.WithdrawSellNumber[0] == 3
+assert 16, re.WithdrawSellAmount[0] == 150
+assert 17, re.Bid1_OrderQty[0] == 500
+assert 18, re.Bid1_NumOrders[0] == 2
+assert 19, re.Bid1_Orders50[0] == "100|400"
+assert 20, re.Offer1_OrderQty[0] == 600
+assert 21, re.Offer1_NumOrders[0] == 2
+assert 22, re.Offer1_Orders50[0] == "200|400"
+assert 23, re.LocalTime[0] == 15:05:00.100
+assert 24, re.SeqNo[0] == 8
+assert 25, isNull(re.MDStreamID[0])
+assert 26, isNull(re.SecurityIDSource[0])
+assert 27, isNull(re.TradingPhaseCode[0])
+assert 28, isNull(re.PreCloPrice[0])
+assert 29, all(isNull(re.AskPrices[0]))
+assert 30, all(isNull(re.AskVolumes[0]))
+assert 31, all(isNull(re.BidPrices[0]))
+assert 32, all(isNull(re.BidVolumes[0]))
+
+

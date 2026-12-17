@@ -1,0 +1,172 @@
+module ImportTLData::loadTLEntrust
+
+/*
+ * @Brief: Import Shanghai and Shenzhen stock, bond and convertible bond orders.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+use ImportTLData::setting
+
+
+//股票和债券的委托数据都会在这个模块进行导入
+def loadSzEntrustStock(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("szEntrustStock", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "szEntrustStock", loadDate, dbname, tableName, infoTb, exchange = "sz", isSplit = true)
+}
+
+def loadShEntrustStock(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("shEntrustStock", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "shEntrustStock", loadDate, dbname, tableName, infoTb, exchange = "sh", isSplit = true)
+}
+
+def loadSzEntrustRebuild(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    msgInfo, msgWarn, msgError = getMsgType("szEntrustRebuild ", loadDate, loadDate)
+    dateFile = temporalFormat(loadDate, "yyyyMMdd")
+    entrustSZAddCsvName = dateFile + "mdl_6_33_0_rebuild.csv"
+    addPath = totalFilesMap[entrustSZAddCsvName]
+    if (loadDate <= 2020.12.31 and exists(addPath)){
+        tb = loadCsvToTable("szEntrustRebuild", dataRange, filePath, loadDate, infoTb,totalFilesMap)
+        tableToDdb(tb, "szEntrustRebuild", loadDate, dbname, tableName, infoTb, exchange = "sz", isSplit = false)
+    }
+}
+
+//导入股票的委托数据
+/*
+ * @FunctionName: loadTLEntrustStock
+ * @Brief: Import DataYes data using loadTLEntrustStock; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEntrust
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLEntrustStock("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLEntrustStock(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `shEntrustStock`szEntrustStock`szEntrustRebuild
+        loadFuncs = [loadShEntrustStock, loadSzEntrustStock, loadSzEntrustRebuild]
+    }else if (exchange == "sz"){
+        dataTypes = `szEntrustStock`szEntrustRebuild
+        loadFuncs = [loadSzEntrustStock, loadSzEntrustRebuild]
+    }else if (exchange == "sh"){
+        dataTypes = [`shEntrustStock]
+        loadFuncs = [loadShEntrustStock]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+// 导入债券的委托数据
+def loadSzEntrustBond(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("szEntrustBond", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "szEntrustBond", loadDate, dbname, tableName, infoTb, exchange = "sz", isSplit = false)
+}
+
+def loadShEntrustBond(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("shEntrustBond", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "shEntrustBond", loadDate, dbname, tableName, infoTb, exchange = "sh", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLEntrustBond
+ * @Brief: Import DataYes data using loadTLEntrustBond; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEntrust
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLEntrustBond("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLEntrustBond(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `szEntrustBond`shEntrustBond
+        loadFuncs = [loadSzEntrustBond, loadShEntrustBond]
+    }else if (exchange == "sz"){
+        dataTypes = [`szEntrustBond]
+        loadFuncs = [loadSzEntrustBond]
+    }else if (exchange == "sh"){
+        dataTypes = [`shEntrustBond]
+        loadFuncs = [loadShEntrustBond]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+//导入可转债委托流程
+/*
+// 上交所债券中含有 110 111 113 118 是可转债
+// 深交所股票中含有 123 124 127 128 是可转债
+*/
+/*
+ * @FunctionName: loadTLEntrustCbond
+ * @Brief: Import DataYes data using loadTLEntrustCbond; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEntrust
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLEntrustCbond("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLEntrustCbond(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `szEntrustStock`szEntrustRebuild`shEntrustBond
+        loadFuncs = [loadSzEntrustStock{dataRange = "cb"}, loadSzEntrustRebuild{dataRange = "cb"}, loadShEntrustBond{dataRange = "cb"}]
+    }else if (exchange == "sz"){
+        dataTypes = `szEntrustStock`szEntrustRebuild
+        loadFuncs = [loadSzEntrustStock{dataRange = "cb"}, loadSzEntrustRebuild{dataRange = "cb"}]
+    }else if (exchange == "sh"){
+        dataTypes = ["shEntrustBond"]
+        loadFuncs = [loadShEntrustBond{dataRange = "cb"}]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}

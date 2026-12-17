@@ -1,0 +1,222 @@
+module ImportTLData::processEntrust
+
+/*
+ * @Brief: Schemas and transformations for historical order data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+
+// 处理从源文件字段映射到库表的字段的处理规则
+
+/*--------------------  股票 ----------------------- */
+
+//	上交所股票委托
+def schema4190(){
+    name = `DataStatus`OrderIndex`ChannelNo`SecurityID`TradeTime`OrderType`ApplSeqNum`Price`OrderQty`Side`BizIndex`LocalTime`SeqNo
+    typeString = `INT`INT`INT`SYMBOL`TIME`SYMBOL`INT`DOUBLE`INT`SYMBOL`INT`TIME`LONG
+    return table(name, typeString)
+}
+
+def schema4240(){
+    //与原先相比，减少了·DataStatus·BizIndex，多了TradedQty，放最后。ApplSeqNum从BuyOrderNO，SellOrderNO中筛选
+    name = `OrderIndex`ChannelNo`SecurityID`TradeTime`OrderType`BuyOrderNO`SellOrderNO`Price`OrderQty`TradedQty`Side`LocalTime`SeqNo
+    typeString = `INT`INT`SYMBOL`TIME`SYMBOL`LONG`LONG`DOUBLE`INT`DOUBLE`SYMBOL`TIME`LONG
+    return table(name, typeString)
+}
+
+//	深交所股票委托文件1
+def schema6330(){
+    name = `ChannelNo`ApplSeqNum`MDStreamID`SecurityID`SecurityIDSource`Price`OrderQty`Side`TradeTime`OrderType`LocalTime`SeqNo
+    typeString = `INT`LONG`INT`SYMBOL`INT`DOUBLE`INT`SYMBOL`TIME`SYMBOL`TIME`LONG
+    return table(name, typeString)
+}
+
+//	深交所股票委托文件2
+def schemaOrder(){
+    name = `RecNo`SecurityID`TradeTime`Price`OrderQty`OrderType`Side`SetNo`LocalTime`SeqNo
+    typeString = `INT`SYMBOL`Time`DOUBLE`INT`SYMBOL`SYMBOL`INT`TIME`LONG
+    return table(name,typeString)
+}
+
+//	上交所股票委托
+def process4190(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    t = select * from t where isDuplicated([DataStatus, OrderIndex, ChannelNo, SecurityID, TradeTime, OrderType, ApplSeqNum, Price, OrderQty, Side, BizIndex],FIRST)=false
+    n2 = t.size()
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set TradedQty = double(NULL) //新增列
+    reorderColumns!(t, `ChannelNo`ApplSeqNum`MDStreamID`SecurityID`SecurityIDSource`Price`OrderQty`Side`TradeTime`OrderType`OrderIndex`LocalTime`SeqNo`Market`DataStatus`BizIndex`TradedQty)
+
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+
+def process4240(loadDate, mutable t,dataRange){
+        day = temporalParse(loadDate,"yyyyMMdd")
+        t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+
+        //筛选出不是trade的数据
+        n1 = t.size()
+        t = select * from t where OrderType!='T'
+        //与原先相比，减少了·DataStatus·BizIndex，多了TradedQty，放最后。ApplSeqNum从BuyOrderNO，SellOrderNO中筛选
+        //ApplSeqNum从BuyOrderNO，SellOrderNO中筛选
+        //把筛选结果放在tmp里
+        //tmp=exec t.Side, case when t.Side=='B' then t.BuyOrderNO when t.Side=='S' then t.SellOrderNO end as `a from t
+        tmp = exec Side, iif(Side == 'B', BuyOrderNo, iif(Side == 'S', SellOrderNO, NULL)) as `a from t
+        //替换列BuyOrderNO
+        t.replaceColumn!(`BuyOrderNO, tmp.a)
+        //删除列SellOrderNO
+        t.dropColumns!(`SellOrderNO)
+        //重命名
+        alter table t rename BuyOrderNO to ApplSeqNum;
+
+        t = select * from t where isDuplicated([OrderIndex, ChannelNo, SecurityID, TradeTime, OrderType, ApplSeqNum, Price, OrderQty, TradedQty, Side, LocalTime, SeqNo],FIRST)=false
+
+        //新增列 `DataStatus`BizIndex
+        update t set Market = `sh
+        update t set MDStreamID = int(NULL)
+        update t set SecurityIDSource = int(NULL)
+        update t set DataStatus = int(NULL)
+        update t set BizIndex = OrderIndex
+        reorderColumns!(t, `ChannelNo`ApplSeqNum`MDStreamID`SecurityID`SecurityIDSource`Price`OrderQty`Side`TradeTime`OrderType`OrderIndex`LocalTime`SeqNo`Market`DataStatus`BizIndex`TradedQty)
+        t,n2 = filterData(t,dataRange,"sh")
+        return t,n1,n2
+}
+
+/**深交所L2逐笔委托csv数据mdl_6_33_0.csv，Order.csv读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+*/
+//	深交所股票委托1
+def process6330(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    if(day>=2016.05.07)
+    {
+        t.replaceColumn!(`OrderType, symbol(string(char(int(string(t.OrderType))))))
+    }
+    n1 = t.size()
+    t = select * from t where isDuplicated([ChannelNo, ApplSeqNum, MDStreamID, SecurityID, SecurityIDSource, Price, OrderQty, Side, TradeTime, OrderType], FIRST) = false
+    n2 = t.size()
+    update t set Market = `sz
+    update t set DataStatus = int(NULL)
+    update t set BizIndex = long(NULL)
+    update t set OrderIndex = int(NULL)
+    update t set Side = `B where Side = `49
+    update t set Side = `S where Side = `50
+    update t set TradedQty = double(NULL) //新增列
+    reorderColumns!(t, `ChannelNo`ApplSeqNum`MDStreamID`SecurityID`SecurityIDSource`Price`OrderQty`Side`TradeTime`OrderType`OrderIndex`LocalTime`SeqNo`Market`DataStatus`BizIndex`TradedQty)
+
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}
+
+//	深交所股票委托2
+def processOrder(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    if(day>=2016.05.07)
+    {
+        t.replaceColumn!(`OrderType, symbol(string(char(int(string(t.OrderType))))))
+    }
+    n1 = t.size()
+    update t set Market = `sz
+    update t set DataStatus = int(NULL)
+    update t set BizIndex = long(NULL)
+    update t set OrderIndex = int(NULL)
+    update t set TradedQty = double(NULL) //新增列
+    res = select SetNo as ChannelNo,RecNo as ApplSeqNum,int(NULL) as MDStreamID,SecurityID,int(NULL) as SecurityIDSource,Price,OrderQty,Side,TradeTime,OrderType,OrderIndex,LocalTime,SeqNo,Market,DataStatus,BizIndex,TradedQty from t where isDuplicated([SecurityID,Price,OrderQty,Side,TradeTime,OrderType,OrderIndex,LocalTime,SeqNo,Market,DataStatus,BizIndex], FIRST)=false
+    reorderColumns!(res, `ChannelNo`ApplSeqNum`MDStreamID`SecurityID`SecurityIDSource`Price`OrderQty`Side`TradeTime`OrderType`OrderIndex`LocalTime`SeqNo`Market`DataStatus`BizIndex`TradedQty)
+
+    res,n2 = filterData(res,dataRange,"sz")
+    return res,n1,n2
+}
+
+
+/* ---------------------  债券 ----------------------------------- */
+//	深交所债券委托
+def schema6430(){
+    name = `ChannelNo`ApplSeqNum`MDStreamID`SecurityID`SecurityIDSource`Price`OrderQty`Side`TradeTime`OrderType`LocalTime`SeqNo
+    typeString = `INT`LONG`INT`SYMBOL`INT`DOUBLE`INT`SYMBOL`TIME`SYMBOL`TIME`LONG
+    return table(name, typeString)
+}
+
+//	上交所债券委托
+def schemaEntrust4210(){
+    name = `SecurityID`TradeTime`ChannelNo`OrderIndex`OrderType`BidApplSeqNum`OfferApplSeqNum`Price`OrderQty`TradeMoney`Side`LocalTime`SeqNo
+    typeString = `SYMBOL`TIME`INT`LONG`SYMBOL`INT`INT`DOUBLE`INT`DOUBLE`SYMBOL`TIME`INT
+    return table(name, typeString)
+}
+
+
+//	深交所债券委托
+def process6430(loadDate, mutable t, dataRange = "all"){
+    //loadDate是字符串
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    if(day>=2022.05.16)
+    {
+        t.replaceColumn!(`OrderType, symbol(string(char(int(string(t.OrderType))))))
+    }
+    n1 = t.size()
+    t = select * from t where isDuplicated([ChannelNo, ApplSeqNum, MDStreamID, SecurityID, SecurityIDSource, Price, OrderQty, Side, TradeTime, OrderType], FIRST) = false
+    n2 = t.size()
+    update t set Market = `sz
+    update t set DataStatus = int(NULL)
+    update t set BizIndex = long(NULL)
+    update t set OrderIndex = int(NULL)
+    update t set Side = `B where Side = `49
+    update t set Side = `S where Side = `50
+    update t set TradedQty = double(NULL) //新增列
+    reorderColumns!(t, `ChannelNo`ApplSeqNum`MDStreamID`SecurityID`SecurityIDSource`Price`OrderQty`Side`TradeTime`OrderType`OrderIndex`LocalTime`SeqNo`Market`DataStatus`BizIndex`TradedQty)
+
+    // 根据参数筛选出可转债数据
+    // convertible Bond
+    // 123  124 127 128
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}
+
+
+// 上交所债券委托
+def processEntrust4210(loadDate,mutable t, dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    update t set DataStatus = int(NULL)
+    update t set BizIndex = long(NULL)
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set ApplSeqNum = int(NULL)
+    update t set ApplSeqNum =  BidApplSeqNum where Side = "B"
+    update t set ApplSeqNum = OfferApplSeqNum where Side = "S"
+    update t set TradedQty = double(NULL) //新增列
+    t = select ChannelNo,ApplSeqNum,MDStreamID,SecurityID,SecurityIDSource,Price,OrderQty,Side,TradeTime,OrderType,OrderIndex,LocalTime,SeqNo,Market,DataStatus,BizIndex,TradedQty from t where OrderType != 'T'
+    n1 = t.size()
+    t = select * from t where isDuplicated([DataStatus, OrderIndex, ChannelNo, SecurityID, TradeTime, OrderType, ApplSeqNum, Price, OrderQty, Side, BizIndex],FIRST)=false
+    n2 = t.size()
+
+    // 根据参数筛选出可转债数据
+    // convertible Bond
+    // 110 113 118
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}

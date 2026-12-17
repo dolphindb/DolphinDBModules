@@ -1,0 +1,458 @@
+module ImportTLData::processFutureOption
+
+/*
+ * @Brief: Schemas and transformations for futures, options and Hong Kong data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+
+/*
+定义期权和期货的数据schema函数和处理函数
+
+由于相同交易所相同类别数据的期权和期货，数据结构相同
+因此在这里根据交易所和不同种类的数据进行函数定义
+
+交易所：
+	上海期货交易所 (xsge) : tick
+	上海国际能源交易中心 (xsie) : tick
+	郑州商品交易所 (xzce) : tick 、futcmb
+	大连商品交易所 (xdce) : tick 、cmb 、tqs 、orderq
+	广州期货交易所 (xgfe) : tick 、 cmb 、tqs 、orderq
+	中国金融期货交易所 (ccfx) : tick
+
+种类:
+	期货：
+		future(TICK行情)
+		futcmb(组合行情)
+		futorderq(最优价十笔委托)
+		futtqs(成交量统计)
+	期权：
+		opt(TICK行情)
+		opttqs(成交量统计)
+		optorderq(最优价十笔委托)
+总结：
+	1. 每个交易所的期权数据和期货数据结构一致
+	2. xsge、xsie、ccfx的期货和期权只有tick数据，且数据结构一致
+	3. xdce 和 xgfe 在tick、cmb、tqs、orderq四种数据的结构一致
+*/
+
+// 上海期货交易所
+// 1. tick
+def getRes(tb){
+    sche = schema(tb).colDefs
+    name = "`" + sche.name.concat("`")
+    type = "`" + sche.typeString.concat("`")
+    print("name = " + name)
+    print("type = " + type)
+    print("return table(name,type)")
+
+    print("" + sche.typeString.concat(", "))
+}
+
+def schemaXsgeTick(){
+    name = `InstruID`TradDay`ActionDay`UpdateTime`LastPrice`PreSetPrice`PreCloPrice`PreOpenInt`OpenPrice`HighPrice`LowPrice`Volume`Turnover`OpenInt`ClosePrice`SetPrice`ULimitPrice`LLimitPrice`PreDelta`CurrDelta`AveragePrice`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5
+    type = `SYMBOL`DATE`DATE`TIME`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT
+
+    return table(name,type)
+}
+
+def processXsgeTick(mutable t,sortCo = "xsge"){
+    n1 = t.size()
+    t = select InstruID, TradDay, ActionDay, UpdateTime, LastPrice, PreSetPrice, PreCloPrice, PreOpenInt, OpenPrice, HighPrice, LowPrice, Volume, Turnover, OpenInt, ClosePrice, SetPrice, ULimitPrice, LLimitPrice, PreDelta, CurrDelta, AveragePrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5) as BidPrice, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5) as BidVolume, fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5) as AskPrice,fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5) as AskVolume
+    from t
+    where isDuplicated([InstruID, TradDay, ActionDay, UpdateTime, LastPrice, PreSetPrice, PreCloPrice, PreOpenInt, OpenPrice, HighPrice, LowPrice, Volume, Turnover, OpenInt, ClosePrice, SetPrice, ULimitPrice, LLimitPrice, PreDelta, CurrDelta, AveragePrice, BidPrice1, BidVolume1, BidPrice2, BidVolume2, BidPrice3, BidVolume3, BidPrice4, BidVolume4, BidPrice5, BidVolume5, AskPrice1, AskVolume1, AskPrice2, AskVolume2, AskPrice3, AskVolume3, AskPrice4, AskVolume4, AskPrice5, AskVolume5],FIRST) = false
+    n2 = t.size()
+
+    update t set SortCo = sortCo
+    addColumn(t,`AskNum`AvgBuyPrice`AvgSellPrice`BidNum`BuyVolume`DerAskVolume`DerBidVolume`DerBuyVolume`DerSellVolume`LastVolume`LifeHighPrice`LifeLowPrice`OpenIntChg`SellVolume,[INT[],DOUBLE,DOUBLE,INT[],INT,INT[],INT[],INT,INT,INT,DOUBLE,DOUBLE,INT,INT])
+
+    reorderColumns!(t,`SortCo`InstruID`TradDay`ActionDay`UpdateTime`LastPrice`PreSetPrice`PreCloPrice`PreOpenInt`OpenIntChg`OpenPrice`HighPrice`LowPrice`Volume`LastVolume`Turnover`OpenInt`ClosePrice`SetPrice`ULimitPrice`LLimitPrice`PreDelta`CurrDelta`AveragePrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`DerBuyVolume`DerSellVolume`LifeHighPrice`LifeLowPrice`BidPrice`BidVolume`BidNum`DerBidVolume`AskPrice`AskVolume`AskNum`DerAskVolume)
+    return t,n1,n2
+}
+
+
+// 上海国际能源交易中心
+// 1. tick
+def schemaXsieTick(){
+    return schemaXsgeTick()
+}
+
+def processXsieTick(mutable t){
+    return processXsgeTick(t,"xsie")
+}
+
+// 郑州商品交易所
+// 1. tick行情
+// 与上海期货交易所相比
+// 少了  PreDelta, CurrDelta
+// 多了 BuyVolume, SellVolume, AvgBuyPrice, AvgSellPrice, DerBuyVolume, DerSellVolume, ULimitPrice, LLimitPrice, LifeHighPrice, LifeLowPrice,BidNum, AskNum
+def schemaXzceTick(){
+    name = `ActionDay`TradDay`UpdateTime`InstruID`LastPrice`HighPrice`LowPrice`OpenPrice`Volume`Turnover`OpenInt`AveragePrice`ClosePrice`SetPrice`PreOpenInt`PreCloPrice`PreSetPrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`DerBuyVolume`DerSellVolume`BidPrice1`BidVolume1`BidNum1`BidPrice2`BidVolume2`BidNum2`BidPrice3`BidVolume3`BidNum3`BidPrice4`BidVolume4`BidNum4`BidPrice5`BidVolume5`BidNum5`AskPrice1`AskVolume1`AskNum1`AskPrice2`AskVolume2`AskNum2`AskPrice3`AskVolume3`AskNum3`AskPrice4`AskVolume4`AskNum4`AskPrice5`AskVolume5`AskNum5`ULimitPrice`LLimitPrice`LifeHighPrice`LifeLowPrice
+    type = `DATE`DATE`TIME`SYMBOL`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`DOUBLE`INT`INT`DOUBLE`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE
+    return table(name,type)
+}
+
+def processXzceTick(mutable t,sortCo = "xzce"){
+    n1 = t.size()
+    t = select InstruID,TradDay,ActionDay, UpdateTime, LastPrice,PreSetPrice, PreCloPrice, PreOpenInt, OpenPrice, HighPrice, LowPrice, Volume, Turnover, OpenInt, ClosePrice, SetPrice,AveragePrice,  BuyVolume, SellVolume, AvgBuyPrice, AvgSellPrice, DerBuyVolume, DerSellVolume,ULimitPrice, LLimitPrice, LifeHighPrice, LifeLowPrice,fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5) as BidPrice, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5) as BidVolume,fixedLengthArrayVector(BidNum1,BidNum2,BidNum3,BidNum4,BidNum5) as BidNum,fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5) as AskPrice,fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5) as AskVolume,fixedLengthArrayVector(AskNum1,AskNum2,AskNum3,AskNum4,AskNum5) as AskNum
+    from t
+    where isDuplicated([ActionDay, TradDay, UpdateTime, InstruID, LastPrice, HighPrice, LowPrice, OpenPrice, Volume, Turnover, OpenInt, AveragePrice, ClosePrice, SetPrice, PreOpenInt, PreCloPrice, PreSetPrice, BuyVolume, SellVolume, AvgBuyPrice, AvgSellPrice, DerBuyVolume, DerSellVolume, BidPrice1, BidVolume1, BidNum1, BidPrice2, BidVolume2, BidNum2, BidPrice3, BidVolume3, BidNum3, BidPrice4, BidVolume4, BidNum4, BidPrice5, BidVolume5, BidNum5, AskPrice1, AskVolume1, AskNum1, AskPrice2, AskVolume2, AskNum2, AskPrice3, AskVolume3, AskNum3, AskPrice4, AskVolume4, AskNum4, AskPrice5, AskVolume5, AskNum5, ULimitPrice, LLimitPrice, LifeHighPrice, LifeLowPrice],FIRST) = false
+    n2 = t.size()
+
+    update t set SortCo = sortCo
+    addColumn(t,`CurrDelta`DerAskVolume`DerBidVolume`LastVolume`OpenIntChg`PreDelta,[DOUBLE,INT[],INT[],INT,INT,DOUBLE])
+
+    reorderColumns!(t,`SortCo`InstruID`TradDay`ActionDay`UpdateTime`LastPrice`PreSetPrice`PreCloPrice`PreOpenInt`OpenIntChg`OpenPrice`HighPrice`LowPrice`Volume`LastVolume`Turnover`OpenInt`ClosePrice`SetPrice`ULimitPrice`LLimitPrice`PreDelta`CurrDelta`AveragePrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`DerBuyVolume`DerSellVolume`LifeHighPrice`LifeLowPrice`BidPrice`BidVolume`BidNum`DerBidVolume`AskPrice`AskVolume`AskNum`DerAskVolume)
+
+
+    return t,n1,n2
+}
+// 2. 期货组合行情
+def schemaXzceCmb(){
+    name = `ActionDay`TradDay`UpdateTime`Cmbtyp`CmbtypeId`CmbtypeName`FirstInstruID`SecondInstruID`ULimitPrice`LLimitPrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`DerBuyVolume`DerSellVolume`BidPrice1`BidVolume1`BidNum1`BidPrice2`BidVolume2`BidNum2`BidPrice3`BidVolume3`BidNum3`BidPrice4`BidVolume4`BidNum4`BidPrice5`BidVolume5`BidNum5`AskPrice1`AskVolume1`AskNum1`AskPrice2`AskVolume2`AskNum2`AskPrice3`AskVolume3`AskNum3`AskPrice4`AskVolume4`AskNum4`AskPrice5`AskVolume5`AskNum5
+    type = `DATE`DATE`TIME`INT`SYMBOL`SYMBOL`SYMBOL`SYMBOL`DOUBLE`DOUBLE`INT`INT`DOUBLE`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT
+    return table(name,type)
+}
+def processXzceCmb(mutable t){
+    n1 = t.size()
+    t = select ActionDay, TradDay, UpdateTime, Cmbtyp, CmbtypeId, CmbtypeName, FirstInstruID, SecondInstruID, ULimitPrice, LLimitPrice, BuyVolume, SellVolume, AvgBuyPrice, AvgSellPrice, DerBuyVolume, DerSellVolume, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5) as BiPrice, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5) as BidVolume,fixedLengthArrayVector(BidNum1,BidNum2,BidNum3,BidNum4,BidNum5) as BidNum,fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5) as AskPrice,fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5) as AskVolume,fixedLengthArrayVector(AskNum1,AskNum2,AskNum3,AskNum4,AskNum5) as AskNum
+    from t
+    where isDuplicated([ActionDay, TradDay, UpdateTime, Cmbtyp, CmbtypeId, CmbtypeName, FirstInstruID, SecondInstruID, ULimitPrice, LLimitPrice, BuyVolume, SellVolume, AvgBuyPrice, AvgSellPrice, DerBuyVolume, DerSellVolume, BidPrice1, BidVolume1, BidNum1, BidPrice2, BidVolume2, BidNum2, BidPrice3, BidVolume3, BidNum3, BidPrice4, BidVolume4, BidNum4, BidPrice5, BidVolume5, BidNum5, AskPrice1, AskVolume1, AskNum1, AskPrice2, AskVolume2, AskNum2, AskPrice3, AskVolume3, AskNum3, AskPrice4, AskVolume4, AskNum4, AskPrice5, AskVolume5, AskNum5],FIRST) = false
+    n2 = t.size()
+
+    update t set SortCo = "xzce"
+    addColumn(t,`HighPrice`LastPrice`LastTradeVolume`LifeHighPrice`LifeLowPrice`LowPrice,[DOUBLE,DOUBLE,INT,DOUBLE,DOUBLE,DOUBLE])
+    reorderColumns!(t,`SortCo`ActionDay`TradDay`UpdateTime`Cmbtyp`CmbtypeId`CmbtypeName`FirstInstruID`SecondInstruID`ULimitPrice`LLimitPrice`LastPrice`LastTradeVolume`LowPrice`HighPrice`LifeLowPrice`LifeHighPrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`DerBuyVolume`DerSellVolume`BiPrice`BidVolume`BidNum`AskPrice`AskVolume`AskNum)
+    return t,n1,n2
+}
+
+// 大连商品交易所
+// 1. tick行情
+// 与郑州商品交易所相比
+// 少了  DerBuyVolume, DerSellVolume, BidNum, AskNum
+// 多了  LastVolume, OpenIntChg, DerBidVolume DerAskVolume
+def schemaXdceTick(){
+    name = `ActionDay`TradDay`UpdateTime`InstruID`LastPrice`HighPrice`LowPrice`OpenPrice`LastVolume`Volume`Turnover`OpenInt`PreOpenInt`OpenIntChg`AveragePrice`ClosePrice`SetPrice`PreSetPrice`PreCloPrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`BidPrice1`BidVolume1`DerBidVolume1`BidPrice2`BidVolume2`DerBidVolume2`BidPrice3`BidVolume3`DerBidVolume3`BidPrice4`BidVolume4`DerBidVolume4`BidPrice5`BidVolume5`DerBidVolume5`AskPrice1`AskVolume1`DerAskVolume1`AskPrice2`AskVolume2`DerAskVolume2`AskPrice3`AskVolume3`DerAskVolume3`AskPrice4`AskVolume4`DerAskVolume4`AskPrice5`AskVolume5`DerAskVolume5`ULimitPrice`LLimitPrice`LifeHighPrice`LifeLowPrice
+    type = `DATE`DATE`TIME`SYMBOL`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`DOUBLE`INT`INT`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`DOUBLE`DOUBLE`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`INT`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE
+    return table(name,type)
+}
+def processXdceTick (mutable t,sortCo = "xdce"){
+    n1 = t.size()
+    t = select InstruID,TradDay,ActionDay, UpdateTime, LastPrice,PreSetPrice, PreCloPrice, PreOpenInt, OpenPrice, HighPrice, LowPrice, Volume, Turnover, OpenInt, ClosePrice, SetPrice,AveragePrice, BuyVolume, SellVolume, AvgBuyPrice, AvgSellPrice,ULimitPrice, LLimitPrice, LifeHighPrice, LifeLowPrice, LastVolume, OpenIntChg,fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5) as BidPrice,fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5) as BidVolume,fixedLengthArrayVector(DerBidVolume1,DerBidVolume2,DerBidVolume3,DerBidVolume4,DerBidVolume5) as DerBidVolume,fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5) as AskPrice,fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5) as AskVolume,fixedLengthArrayVector(DerAskVolume1,DerAskVolume2,DerAskVolume3,DerAskVolume4,DerAskVolume5) as DerAskVolume
+    from t
+    where isDuplicated([ActionDay, TradDay, UpdateTime, InstruID, LastPrice, HighPrice, LowPrice, OpenPrice, LastVolume, Volume, Turnover, OpenInt, PreOpenInt, OpenIntChg, AveragePrice, ClosePrice, SetPrice, PreSetPrice, PreCloPrice, BuyVolume, SellVolume, AvgBuyPrice, AvgSellPrice, BidPrice1, BidVolume1, DerBidVolume1, BidPrice2, BidVolume2, DerBidVolume2, BidPrice3, BidVolume3, DerBidVolume3, BidPrice4, BidVolume4, DerBidVolume4, BidPrice5, BidVolume5, DerBidVolume5, AskPrice1, AskVolume1, DerAskVolume1, AskPrice2, AskVolume2, DerAskVolume2, AskPrice3, AskVolume3, DerAskVolume3, AskPrice4, AskVolume4, DerAskVolume4, AskPrice5, AskVolume5, DerAskVolume5, ULimitPrice, LLimitPrice, LifeHighPrice, LifeLowPrice],FIRST) = false
+    n2 = t.size()
+
+    update t set SortCo = sortCo
+    addColumn(t,`AskNum`BidNum`CurrDelta`DerBuyVolume`DerSellVolume`PreDelta,[INT[],INT[],DOUBLE,INT,INT,DOUBLE])
+
+    reorderColumns!(t,`SortCo`InstruID`TradDay`ActionDay`UpdateTime`LastPrice`PreSetPrice`PreCloPrice`PreOpenInt`OpenIntChg`OpenPrice`HighPrice`LowPrice`Volume`LastVolume`Turnover`OpenInt`ClosePrice`SetPrice`ULimitPrice`LLimitPrice`PreDelta`CurrDelta`AveragePrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`DerBuyVolume`DerSellVolume`LifeHighPrice`LifeLowPrice`BidPrice`BidVolume`BidNum`DerBidVolume`AskPrice`AskVolume`AskNum`DerAskVolume)
+    return t,n1,n2
+}
+
+// 2. 期货组合行情
+def schemaXdceCmb(){
+    name = `ActionDay`TradDay`UpdateTime`CmbtypeId`LastPrice`LastTradeVolume`LowPrice`HighPrice`LifeLowPrice`LifeHighPrice`ULimitPrice`LLimitPrice`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5
+    type = `DATE`DATE`TIME`SYMBOL`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT
+    return table(name,type)
+}
+
+def processXdceCmb(mutable t,sortCo = "xdce"){
+    n1 = t.size()
+    t = select ActionDay, TradDay, UpdateTime, CmbtypeId, LastPrice, LastTradeVolume, LowPrice, HighPrice, LifeLowPrice, LifeHighPrice, ULimitPrice, LLimitPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5) as BiPrice, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5) as BidVolume,fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5) as AskPrice,fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5) as AskVolume
+    from t
+    where isDuplicated([ActionDay, TradDay, UpdateTime, CmbtypeId, LastPrice, LastTradeVolume, LowPrice, HighPrice, LifeLowPrice, LifeHighPrice, ULimitPrice, LLimitPrice, BidPrice1, BidVolume1, BidPrice2, BidVolume2, BidPrice3, BidVolume3, BidPrice4, BidVolume4, BidPrice5, BidVolume5, AskPrice1, AskVolume1, AskPrice2, AskVolume2, AskPrice3, AskVolume3, AskPrice4, AskVolume4, AskPrice5, AskVolume5],FIRST) = false
+    n2 = t.size()
+
+    update t set SortCo = sortCo
+    addColumn(t,`AskNum`AvgBuyPrice`AvgSellPrice`BidNum`BuyVolume`Cmbtyp`CmbtypeName`DerBuyVolume`DerSellVolume`FirstInstruID`SecondInstruID`SellVolume,[INT[],DOUBLE,DOUBLE,INT[],INT,INT,SYMBOL,INT,INT,SYMBOL,SYMBOL,INT])
+
+    reorderColumns!(t,`SortCo`ActionDay`TradDay`UpdateTime`Cmbtyp`CmbtypeId`CmbtypeName`FirstInstruID`SecondInstruID`ULimitPrice`LLimitPrice`LastPrice`LastTradeVolume`LowPrice`HighPrice`LifeLowPrice`LifeHighPrice`BuyVolume`SellVolume`AvgBuyPrice`AvgSellPrice`DerBuyVolume`DerSellVolume`BiPrice`BidVolume`BidNum`AskPrice`AskVolume`AskNum)
+
+    return t,n1,n2
+}
+
+// 3. 最优价十笔委托
+def schemaXdceOrderq(){
+    name = `ActionDay`TradDay`UpdateTime`InstruID`BidPrice`BidOrderQty1`BidOrderQty2`BidOrderQty3`BidOrderQty4`BidOrderQty5`BidOrderQty6`BidOrderQty7`BidOrderQty8`BidOrderQty9`BidOrderQty10`AskPrice`AskOrderQty1`AskOrderQty2`AskOrderQty3`AskOrderQty4`AskOrderQty5`AskOrderQty6`AskOrderQty7`AskOrderQty8`AskOrderQty9`AskOrderQty10
+    type = `DATE`DATE`TIME`SYMBOL`DOUBLE`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT`DOUBLE`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT
+    return table(name,type)
+}
+
+def processXdceOrderq(mutable t,sortCo = "xdce"){
+    n1 = t.size()
+    t = select ActionDay, TradDay, UpdateTime, InstruID, BidPrice,fixedLengthArrayVector(BidOrderQty1, BidOrderQty2, BidOrderQty3, BidOrderQty4, BidOrderQty5, BidOrderQty6, BidOrderQty7, BidOrderQty8, BidOrderQty9, BidOrderQty10) as BidOrderQty,AskPrice,fixedLengthArrayVector(AskOrderQty1, AskOrderQty2, AskOrderQty3, AskOrderQty4, AskOrderQty5, AskOrderQty6, AskOrderQty7, AskOrderQty8, AskOrderQty9, AskOrderQty10) as AskOrderQty
+    from t
+    where isDuplicated([ActionDay, TradDay, UpdateTime, InstruID, BidPrice, BidOrderQty1, BidOrderQty2, BidOrderQty3, BidOrderQty4, BidOrderQty5, BidOrderQty6, BidOrderQty7, BidOrderQty8, BidOrderQty9, BidOrderQty10, AskPrice, AskOrderQty1, AskOrderQty2, AskOrderQty3, AskOrderQty4, AskOrderQty5, AskOrderQty6, AskOrderQty7, AskOrderQty8, AskOrderQty9, AskOrderQty10],FIRST) = false
+    n2 = t.size()
+    update t set SortCo = sortCo
+    reorderColumns!(t,`SortCo)
+    return t,n1,n2
+}
+// 4. 成交量统计
+def schemaXdceTqs(){
+    name = `ActionDay`TradDay`UpdateTime`InstruID`Price1`BuyOpenVol1`BuyClsVol1`SellOpenVol1`SellClsVol1`Price2`BuyOpenVol2`BuyClsVol2`SellOpenVol2`SellClsVol2`Price3`BuyOpenVol3`BuyClsVol3`SellOpenVol3`SellClsVol3`Price4`BuyOpenVol4`BuyClsVol4`SellOpenVol4`SellClsVol4`Price5`BuyOpenVol5`BuyClsVol5`SellOpenVol5`SellClsVol5
+    type = `DATE`DATE`TIME`SYMBOL`DOUBLE`INT`INT`INT`INT`DOUBLE`INT`INT`INT`INT`DOUBLE`INT`INT`INT`INT`DOUBLE`INT`INT`INT`INT`DOUBLE`INT`INT`INT`INT
+    return table(name,type)
+}
+def processXdceTqs(mutable t,sortCo = "xdce"){
+    n1 = t.size()
+    t = select ActionDay, TradDay, UpdateTime, InstruID, fixedLengthArrayVector(Price1,Price2,Price3,Price4,Price5) as Price,fixedLengthArrayVector(BuyOpenVol1, BuyOpenVol2,BuyOpenVol3,BuyOpenVol4,BuyOpenVol5) as BuyOpenVol,fixedLengthArrayVector(BuyClsVol1, BuyClsVol2,BuyClsVol3,BuyClsVol4,BuyClsVol5) as BuyClsVol,fixedLengthArrayVector(SellOpenVol1, SellOpenVol2,SellOpenVol3,SellOpenVol4,SellOpenVol5) as SellOpenVol,fixedLengthArrayVector(SellClsVol1, SellClsVol2,SellClsVol3,SellClsVol4,SellClsVol5) as SellClsVol
+    from t
+    where isDuplicated([ActionDay, TradDay, UpdateTime, InstruID, Price1, BuyOpenVol1, BuyClsVol1, SellOpenVol1, SellClsVol1, Price2, BuyOpenVol2, BuyClsVol2, SellOpenVol2, SellClsVol2, Price3, BuyOpenVol3, BuyClsVol3, SellOpenVol3, SellClsVol3, Price4, BuyOpenVol4, BuyClsVol4, SellOpenVol4, SellClsVol4, Price5, BuyOpenVol5, BuyClsVol5, SellOpenVol5, SellClsVol5],FIRST) = false
+    n2 = t.size()
+
+    update t set SortCo = sortCo
+    reorderColumns!(t,`SortCo)
+    return t,n1,n2
+}
+
+// 广州期货交易所
+// 1. tick行情
+def schemaXgfeTick(){
+    return schemaXdceTick()
+}
+
+def processXgfeTick(mutable t){
+    return processXdceTick(t,"xgfe")
+}
+
+// 2. 期货组合行情
+def schemaXgfeCmb(){
+    return schemaXdceCmb()
+}
+def processXgfeCmb(mutable t){
+    return processXdceCmb(t,"xgfe")
+}
+
+// 3. 最优价十笔委托
+def schemaXgfeOrderq(){
+    return schemaXdceOrderq()
+}
+def processXgfeOrderq(mutable t){
+    return processXdceOrderq(t,"xgfe")
+}
+
+// 4. 成交量统计
+def schemaXgfeTqs(){
+    return schemaXdceTqs()
+}
+
+def processXgfeTqs(mutable t){
+    return processXdceTqs(t,"xgfe")
+}
+
+// 中国金融期货交易所
+// 1. tick行情
+def schemaCcfxTick(){
+    name = `ActionDay`TradDay`UpdateTime`InstruID`LastPrice`HighPrice`LowPrice`OpenPrice`Volume`Turnover`OpenInt`PreOpenInt`AveragePrice`ClosePrice`SetPrice`PreCloPrice`PreSetPrice`CurrDelta`PreDelta`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5`ULimitPrice`LLimitPrice
+    type = `DATE`DATE`TIME`SYMBOL`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`DOUBLE
+    return table(name,type)
+}
+
+def processCcfxTick(mutable t){
+    return processXsgeTick(t,"ccfx")
+}
+
+
+/* -------------------------------------------------------- 期货L1及分钟线数据 ---------------------------------------------- */
+def schemaFutureL1(){
+    name = `TDATE`TTIME`UPDATEMILLISEC`CONTRACTID`ExchangeInstID`CONTRACTNAME`LASTPX`HIGHPX`LOWPX`CQ`CM`OC`TQ`TM`LASTQTY`INITOPENINTS`OPENINTS`INTSCHG`RISELIMIT`FALLLIMIT`PRESETTLE`PRECLOSE`S1`B1`SV1`BV1`OPENPX`CLOSEPX`SETTLEMENTPX`LIFELOW`LIFEHIGH`AVGPX`BIDIMPLYQTY`ASKIMPLYQTY`BSRATIO`SIDE`MFLXID`MFLXNAME`S5`S4`S3`S2`B2`B3`B4`B5`SV5`SV4`SV3`SV2`BV2`BV3`BV4`BV5`PREDELTA`CURRDELTA`LOCALTM`MARKET`CHG`CHGPCT`VARIETIES`SETTLEGROUPID`SETTLEID`UNIX`CLEARINGDAY`MFLAG`SOURCE`CONTRACTCODE`Offset`TFLAG
+    type = `DATE`STRING`INT`SYMBOL`SYMBOL`SYMBOL`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`SYMBOL`INT`DOUBLE`INT`INT`INT`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`DOUBLE`SYMBOL`SYMBOL`SYMBOL`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`INT`INT`INT`INT`INT`INT`DOUBLE`DOUBLE`TIME`SYMBOL`DOUBLE`DOUBLE`SYMBOL`SYMBOL`INT`LONG`DATE`SYMBOL`SYMBOL`SYMBOL`INT`SYMBOL
+    return table(name,type)
+}
+
+
+def schemaFutureMins(){
+    name = `CLEARINGDAY`TDATE`CONTRACTID`MARKET`Offset`bartime`closeprice`openprice`highprice`lowprice`volume`value`vwap`OPENINTS
+    type = `DATE`DATE`SYMBOL`SYMBOL`LONG`MINUTE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`DOUBLE`LONG
+    return table(name,type)
+}
+
+
+
+def processFutureL1(mutable t){
+    n1 = t.size()
+    replaceColumn!(t, `TTIME, temporalParse(lpad(t.TTIME.strip(),6,"0"), "HHmmss"))
+
+    t = select concatDateTime(TDATE, time(TTIME)) as TradeTime, TTIME, UPDATEMILLISEC, CONTRACTID, ExchangeInstID, CONTRACTNAME, LASTPX, HIGHPX, LOWPX, CQ, CM, OC, TQ, TM, LASTQTY, INITOPENINTS, OPENINTS, INTSCHG, RISELIMIT, FALLLIMIT, PRESETTLE, PRECLOSE, fixedLengthArrayVector(B1, B2, B3, B4, B5) as BuyPrice ,fixedLengthArrayVector(BV1, BV2, BV3, BV4, BV5) as BuyVol,fixedLengthArrayVector(S1, S2, S3, S4, S5) as SellPrice,fixedLengthArrayVector(SV1, SV2, SV3, SV4, SV5) as SellVol, OPENPX, CLOSEPX, SETTLEMENTPX, LIFELOW, LIFEHIGH, AVGPX, BIDIMPLYQTY, ASKIMPLYQTY, BSRATIO, SIDE, MFLXID, MFLXNAME, PREDELTA, CURRDELTA, LOCALTM, MARKET, CHG, CHGPCT, VARIETIES, SETTLEGROUPID, SETTLEID, UNIX, CLEARINGDAY, MFLAG, SOURCE, CONTRACTCODE, Offset, TFLAG
+    from t
+    where isDuplicated([TDATE, TTIME, UPDATEMILLISEC, CONTRACTID, ExchangeInstID, CONTRACTNAME, LASTPX, HIGHPX, LOWPX, CQ, CM, OC, TQ, TM, LASTQTY, INITOPENINTS, OPENINTS, INTSCHG, RISELIMIT, FALLLIMIT, PRESETTLE, PRECLOSE, S1, B1, SV1, BV1, OPENPX, CLOSEPX, SETTLEMENTPX, LIFELOW, LIFEHIGH, AVGPX, BIDIMPLYQTY, ASKIMPLYQTY, BSRATIO, SIDE, MFLXID, MFLXNAME, S5, S4, S3, S2, B2, B3, B4, B5, SV5, SV4, SV3, SV2, BV2, BV3, BV4, BV5, PREDELTA, CURRDELTA, LOCALTM, MARKET, CHG, CHGPCT, VARIETIES, SETTLEGROUPID, SETTLEID, UNIX, CLEARINGDAY, MFLAG, SOURCE, CONTRACTCODE, Offset, TFLAG],FIRST) = false
+
+    n2 = t.size()
+    return t,n1,n2
+}
+
+
+def processFutureMins(mutable t){
+    n1 = t.size()
+    t = select CLEARINGDAY, concatDateTime(TDATE, time(bartime)) as tradeTime, CONTRACTID, MARKET, Offset, bartime, closeprice, openprice, highprice, lowprice, volume, value, vwap, OPENINTS
+    from t
+    where isDuplicated([CLEARINGDAY, TDATE, CONTRACTID, MARKET, Offset, bartime, closeprice, openprice, highprice, lowprice, volume, value, vwap, OPENINTS],FIRST) = false
+    n2 = t.size()
+
+    return t,n1,n2
+}
+
+//------------------------------------------------------------------
+//指数期权tick行情
+def schemaIndexOptionTick() {
+    name = `instrumentID`market`tDate`tTime`lastPrice`openPrice`highPrice`lowPrice`volume`value`openInt`preSettlePrice`preClosePrice`preOpenInt`closePrice`settlePrice`upperLimit`lowerLimit`preDelta`currDelta`bidPrice1`bidVolume1`askPrice1`askVolume1`bidPrice2`bidVolume2`askPrice2`askVolume2`bidPrice3`bidVolume3`askPrice3`askVolume3`bidPrice4`bidVolume4`askPrice4`askVolume4`bidPrice5`bidVolume5`askPrice5`askVolume5
+    type = `SYMBOL`SYMBOL`DATE`TIME`DOUBLE`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`INT`DOUBLE`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT
+    return table(name, type)
+}
+
+def processIndexOptionTick(mutable t) {
+    n1 = t.size()
+    // 合并 tDate 和 tTime 字段为 TradeTime
+    update t set TradeTime = timestamp(concatDateTime(t.tDate, t.tTime))
+
+    // 删除重复记录
+    t = select instrumentID, market, TradeTime, lastPrice, openPrice, highPrice, lowPrice,
+        volume, value, openInt, preSettlePrice, preClosePrice, preOpenInt, closePrice, settlePrice,
+        upperLimit, lowerLimit, preDelta, currDelta,
+        fixedLengthArrayVector(bidPrice1,bidPrice2,bidPrice3,bidPrice4,bidPrice5) as BidPrice,
+        fixedLengthArrayVector(bidVolume1,bidVolume2,bidVolume3,bidVolume4,bidVolume5) as BidVolume,
+        fixedLengthArrayVector(askPrice1,askPrice2,askPrice3,askPrice4,askPrice5) as AskPrice,
+        fixedLengthArrayVector(askVolume1,askVolume2,askVolume3,askVolume4,askVolume5) as AskVolume
+        from t
+        where isDuplicated([instrumentID, market, TradeTime, lastPrice, openPrice, highPrice, lowPrice, volume, value, openInt, preSettlePrice, preClosePrice, preOpenInt, closePrice, settlePrice, upperLimit, lowerLimit, preDelta, currDelta, bidPrice1, bidVolume1, askPrice1, askVolume1, bidPrice2, bidVolume2, askPrice2, askVolume2, bidPrice3, bidVolume3, askPrice3, askVolume3, bidPrice4, bidVolume4, askPrice4, askVolume4, bidPrice5, bidVolume5, askPrice5, askVolume5], FIRST) = false
+
+    // 调整列顺序
+    reorderColumns!(t, `instrumentID`market`TradeTime`lastPrice`openPrice`highPrice`lowPrice`volume`value`openInt`preSettlePrice`preClosePrice`preOpenInt`closePrice`settlePrice`upperLimit`lowerLimit`preDelta`currDelta`BidPrice`BidVolume`AskPrice`AskVolume)
+
+    // 过滤数据范围
+    n2 = t.size()
+
+    return t, n1, n2
+}
+
+
+//期货期权tick行情
+def schemaFuturesOptionTick(){
+    name = `CONTRACTID`TDATE`CLEARINGDAY`TTIME`MARKET`LASTPX`PRESETTLE`PRECLOSE`INITOPENINTS`OPENPX`HIGHPX`LOWPX`TQ`TM`OPENINTS`CLOSEPX`SETTLEMENTPX`RISELIMIT`FALLLIMIT`PREDELTA`CURRDELTA`AVGPX`B1`BV1`S1`SV1`B2`BV2`B3`BV3`B4`BV4`B5`BV5`S2`SV2`S3`SV3`S4`SV4`S5`SV5`VARIETIES`TFLAG`LOCALTM`SeqNo
+    type = `SYMBOL`DATE`DATE`STRING`SYMBOL`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`SYMBOL`SYMBOL`SYMBOL`INT
+    return table(name, type)
+}
+
+def processFuturesOptionTick(mutable t, sortCo="fut_option") {
+    n1 = t.size()
+    replaceColumn!(t, `TTIME, temporalParse(lpad(t.TTIME.strip(),6,"0"), "HHmmss"))
+    t = select
+        CONTRACTID,MARKET,timestamp(concatDateTime(TDATE, TTIME)) as TradeTime, CLEARINGDAY,LASTPX,PRESETTLE,PRECLOSE,INITOPENINTS,OPENPX,HIGHPX,LOWPX,TQ,TM,OPENINTS,CLOSEPX,SETTLEMENTPX,RISELIMIT,FALLLIMIT,PREDELTA, CURRDELTA,AVGPX,
+        fixedLengthArrayVector(B1, B2, B3, B4, B5) as BidPrice,
+        fixedLengthArrayVector(BV1, BV2, BV3, BV4, BV5) as BidVolume,
+        fixedLengthArrayVector(S1, S2, S3, S4, S5) as SPrice,
+        fixedLengthArrayVector(SV1, SV2, SV3, SV4, SV5) as SVolume,
+        VARIETIES, TFLAG, LOCALTM, SeqNo
+        from t
+        where isDuplicated([
+            CONTRACTID, MARKET, TDATE,CLEARINGDAY,TTIME, LASTPX, OPENPX, HIGHPX, LOWPX, TQ, TM,
+            OPENINTS, PRESETTLE, PRECLOSE, INITOPENINTS, CLOSEPX, SETTLEMENTPX,
+            RISELIMIT, FALLLIMIT, PREDELTA, CURRDELTA, B1, BV1, S1, SV1,
+            B2, BV2, S2, SV2, B3, BV3, S3, SV3, B4, BV4, S4, SV4, B5, BV5, S5, SV5,
+            VARIETIES, TFLAG, LOCALTM, SeqNo
+        ], FIRST) = false
+
+    // 调整列顺序
+    reorderColumns!(t, `CONTRACTID`TradeTime`CLEARINGDAY`MARKET`LASTPX`PRESETTLE`PRECLOSE`INITOPENINTS`OPENPX`HIGHPX`LOWPX`TQ`TM`OPENINTS`CLOSEPX`SETTLEMENTPX`RISELIMIT`FALLLIMIT`PREDELTA`CURRDELTA`AVGPX`BidPrice`BidVolume`SPrice`SVolume`VARIETIES`TFLAG`LOCALTM`SeqNo)
+
+    n2 = t.size()
+    return t, n1, n2
+}
+
+//ETF期权tick行情
+def schemaETFOptionTick(){
+    name=`TDATE`UPTIME`ORIGINTIME`ORIGINTIMEMS`OPTID`PRESETTLE`SETTLEPX`OPENPX`HIGHPX`LOWPX`LASTPX`CLOSEPX`AUCTIONPX`AUCTIONQTY`OPENINTS`VOLUME`VALUE`B1`BV1`B2`BV2`B3`BV3`B4`BV4`B5`BV5`S1`SV1`S2`SV2`S3`SV3`S4`SV4`S5`SV5`LOCALTIME`MARKET`UNIX`SOURCE`DATASTATUS`TRADINGPHASE`IMAGESTATUS`SEQNO`PRECLOSEPX`NUMTRADE
+    type=`DATE`STRING`INT`INT`SYMBOL`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`INT`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`TIME`SYMBOL`INT`SYMBOL`INT`SYMBOL`INT`INT`DOUBLE`INT
+    return table(name, type)
+}
+
+def processETFOptionTick(mutable t){
+    n1 = t.size()
+    alter table t rename VALUE to value
+    replaceColumn!(t, `UPTIME, temporalParse(lpad(t.UPTIME.strip(),9,"0"), "HHmmssSSS"))
+    t = select concatDateTime(TDATE,UPTIME) as TradeTime,ORIGINTIME,ORIGINTIMEMS,OPTID,PRESETTLE,SETTLEPX,OPENPX,HIGHPX,LOWPX,LASTPX,CLOSEPX,AUCTIONPX,AUCTIONQTY,OPENINTS,VOLUME,value, fixedLengthArrayVector(B1,B2,B3,B4,B5) as BidPrice,fixedLengthArrayVector(BV1,BV2,BV3,BV4,BV5) as BidVolume,fixedLengthArrayVector(S1,S2,S3,S4,S5) as SPrice,fixedLengthArrayVector(SV1,SV2,SV3,SV4,SV5) as SVolume,LOCALTIME,MARKET,UNIX,SOURCE,DATASTATUS,TRADINGPHASE,IMAGESTATUS,SEQNO,PRECLOSEPX,NUMTRADE
+        from t
+        where isDuplicated([TDATE,UPTIME,ORIGINTIME,ORIGINTIMEMS,OPTID,PRESETTLE,SETTLEPX,OPENPX,HIGHPX,LOWPX,LASTPX,CLOSEPX,AUCTIONPX,AUCTIONQTY,OPENINTS,VOLUME,value,B1,BV1,B2,BV2,B3,BV3,B4,BV4,B5,BV5,S1,SV1,S2,SV2,S3,SV3,S4,SV4,S5,SV5,LOCALTIME,MARKET,UNIX,SOURCE,DATASTATUS,TRADINGPHASE,IMAGESTATUS,SEQNO,PRECLOSEPX,NUMTRADE],FIRST) = false
+    n2 = t.size()
+    return t, n1, n2
+}
+
+
+// 港交所 Tick 行情
+def schemaHKTickOld(){
+    name=`datadate`datatime`timeoffset`exchangecd`currencycd`ticker`shortnm`prevcloseprice`openprice`volume`value`deal`highprice`lowprice`lastprice`bidprice1`bidvolume1`bidprice2`bidvolume2`bidprice3`bidvolume3`bidprice4`bidvolume4`bidprice5`bidvolume5`askprice1`askvolume1`askprice2`askvolume2`askprice3`askvolume3`askprice4`askvolume4`askprice5`askvolume5`bidprice6`bidvolume6`bidprice7`bidvolume7`bidprice8`bidvolume8`bidprice9`bidvolume9`bidprice10`bidvolume10`askprice6`askvolume6`askprice7`askvolume7`askprice8`askvolume8`askprice9`askvolume9`askprice10`askvolume10`TradType`IEP`AggQty`NominalPrice`VWAP`chg`ChangePct`Yield`TradStatus`TradSessionID`TradSessionSubID`TradSessionStatus`SeqNo
+    type= `DATE`TIME`INT`SYMBOL`SYMBOL`SYMBOL`SYMBOL`DOUBLE`DOUBLE`LONG`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT <- take("DOUBLE", 13)
+    return table(name, type)
+}
+
+def schemaHKTick(){
+    name=`datadate`ticker`timeoffset`datatime`exchangecd`currencycd`shortnm`prevcloseprice`openprice`volume`value`deal`highprice`lowprice`lastprice`bidprice1`bidvolume1`bidprice2`bidvolume2`bidprice3`bidvolume3`bidprice4`bidvolume4`bidprice5`bidvolume5`askprice1`askvolume1`askprice2`askvolume2`askprice3`askvolume3`askprice4`askvolume4`askprice5`askvolume5`bidprice6`bidvolume6`bidprice7`bidvolume7`bidprice8`bidvolume8`bidprice9`bidvolume9`bidprice10`bidvolume10`askprice6`askvolume6`askprice7`askvolume7`askprice8`askvolume8`askprice9`askvolume9`askprice10`askvolume10
+    type= `DATE`SYMBOL`INT`SECOND`SYMBOL`SYMBOL`SYMBOL`DOUBLE`DOUBLE`LONG`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT`DOUBLE`INT
+    return table(name, type)
+}
+
+def processHKTick(dateStr, mutable t, dataRange){
+    n1 = t.size()
+    update t set TradeTime = timestamp(concatDateTime(t.datadate, t.datatime))
+    t = select TradeTime,ticker as securityId,timeoffset,exchangecd,currencycd,shortnm,prevcloseprice,openprice,volume,value,deal,highprice,lowprice,lastprice,
+        fixedLengthArrayVector(bidprice1,bidprice2,bidprice3,bidprice4,bidprice5,bidprice6,bidprice7,bidprice8,bidprice9,bidprice10) as BidPrice,
+        fixedLengthArrayVector(bidvolume1,bidvolume2,bidvolume3,bidvolume4,bidvolume5,bidvolume6,bidvolume7,bidvolume8,bidvolume9,bidvolume10) as BidVolume,
+        fixedLengthArrayVector(askprice1,askprice2,askprice3,askprice4,askprice5,askprice6,askprice7,askprice8,askprice9,askprice10) as AskPrice,
+        fixedLengthArrayVector(askvolume1,askvolume2,askvolume3,askvolume4,askvolume5,askvolume6,askvolume7,askvolume8,askvolume9,askvolume10) as AskVolume
+        from t
+        where isDuplicated([TradeTime,ticker,timeoffset,exchangecd,currencycd,shortnm,prevcloseprice,openprice,volume,value,deal,highprice,lowprice,lastprice,bidprice1,bidvolume1,bidprice2,bidvolume2,bidprice3,bidvolume3,bidprice4,bidvolume4,bidprice5,bidvolume5,askprice1,askvolume1,askprice2,askvolume2,askprice3,askvolume3,askprice4,askvolume4,askprice5,askvolume5,bidprice6,bidvolume6,bidprice7,bidvolume7,bidprice8,bidvolume8,bidprice9,bidvolume9,bidprice10,bidvolume10,askprice6,askvolume6,askprice7,askvolume7,askprice8,askvolume8,askprice9,askvolume9,askprice10,askvolume10], FIRST) = false
+
+    update t set BidOrderNum = fixedLengthArrayVector(take(0, size(t)))
+    update t set AskOrderNum = fixedLengthArrayVector(take(0, size(t)))
+    update t set referenceprice = double(NULL)
+    update t set lowerprice = double(NULL)
+    update t set upperprice = double(NULL)
+
+    n2 = t.size()
+    reorderColumns!(t, `TradeTime`securityId`timeoffset`exchangecd`currencycd`shortnm`prevcloseprice`openprice`volume`value`deal`highprice`lowprice`lastprice`BidPrice`BidVolume`AskPrice`AskVolume)
+    return t, n1, n2
+}
+
+def schemaHKTickNew(){
+    name = `datadate`datatime`timeoffset`exchangecd`currencycd`ticker`prevcloseprice`openprice`volume`value`deal`highprice`lowprice`lastprice`bidprice1`bidvolume1`bidordernum1`bidprice2`bidvolume2`bidordernum2`bidprice3`bidvolume3`bidordernum3`bidprice4`bidvolume4`bidordernum4`bidprice5`bidvolume5`bidordernum5`bidprice6`bidvolume6`bidordernum6`bidprice7`bidvolume7`bidordernum7`bidprice8`bidvolume8`bidordernum8`bidprice9`bidvolume9`bidordernum9`bidprice10`bidvolume10`bidordernum10`askprice1`askvolume1`askordernum1`askprice2`askvolume2`askordernum2`askprice3`askvolume3`askordernum3`askprice4`askvolume4`askordernum4`askprice5`askvolume5`askordernum5`askprice6`askvolume6`askordernum6`askprice7`askvolume7`askordernum7`askprice8`askvolume8`askordernum8`askprice9`askvolume9`askordernum9`askprice10`askvolume10`askordernum10`tradtype`iep`aggqty`referenceprice`lowerprice`upperprice`nominalprice`vwap`chg`changepct`yield`tradstatus`tradsessionid`tradsessionsubid`tradsessionstatus`localtime`seqno
+
+    type = `DATE`TIME`INT`SYMBOL`SYMBOL`SYMBOL`DOUBLE`DOUBLE`LONG`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`DOUBLE`LONG`INT`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`INT`INT`STRING`INT
+
+    return table(name, type)
+}
+
+def processHKTickNew(dateStr, mutable t, dataRange){
+    n1 = t.size()
+    update t set TradeTime = timestamp(concatDateTime(t.datadate, t.datatime))
+    t = select TradeTime,ticker as securityId,timeoffset,exchangecd,currencycd, string(NULL) as shortnm,prevcloseprice,openprice,volume,value,deal,highprice,lowprice,lastprice,
+        fixedLengthArrayVector(bidprice1,bidprice2,bidprice3,bidprice4,bidprice5,bidprice6,bidprice7,bidprice8,bidprice9,bidprice10) as BidPrice,
+        fixedLengthArrayVector(bidvolume1,bidvolume2,bidvolume3,bidvolume4,bidvolume5,bidvolume6,bidvolume7,bidvolume8,bidvolume9,bidvolume10) as BidVolume,
+        fixedLengthArrayVector(askprice1,askprice2,askprice3,askprice4,askprice5,askprice6,askprice7,askprice8,askprice9,askprice10) as AskPrice,
+        fixedLengthArrayVector(askvolume1,askvolume2,askvolume3,askvolume4,askvolume5,askvolume6,askvolume7,askvolume8,askvolume9,askvolume10) as AskVolume,
+        fixedLengthArrayVector(bidordernum1,bidordernum2,bidordernum3,bidordernum4,bidordernum5,bidordernum6,bidordernum7,bidordernum8,bidordernum9,bidordernum10) as BidOrderNum,
+        fixedLengthArrayVector(askordernum1,askordernum2,askordernum3,askordernum4,askordernum5,askordernum6,askordernum7,askordernum8,askordernum9,askordernum10) as AskOrderNum,
+        referenceprice,lowerprice,upperprice
+        from t
+        where isDuplicated([TradeTime,ticker,timeoffset,exchangecd,currencycd,prevcloseprice,openprice,volume,value,deal,highprice,lowprice,lastprice,bidprice1,bidvolume1,bidprice2,bidvolume2,bidprice3,bidvolume3,bidprice4,bidvolume4,bidprice5,bidvolume5,askprice1,askvolume1,askprice2,askvolume2,askprice3,askvolume3,askprice4,askvolume4,askprice5,askvolume5,bidprice6,bidvolume6,bidprice7,bidvolume7,bidprice8,bidvolume8,bidprice9,bidvolume9,bidprice10,bidvolume10,askprice6,askvolume6,askprice7,askvolume7,askprice8,askvolume8,askprice9,askvolume9,askprice10,askvolume10], FIRST) = false
+
+    n2 = t.size()
+    reorderColumns!(t, `TradeTime`securityId`timeoffset`exchangecd`currencycd`shortnm`prevcloseprice`openprice`volume`value`deal`highprice`lowprice`lastprice`BidPrice`BidVolume`AskPrice`AskVolume)
+
+    return t, n1, n2
+}

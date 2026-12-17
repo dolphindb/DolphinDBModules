@@ -1,0 +1,453 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLTrade
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_prepare"
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_trade_bond"
+tableName = "trade"
+filePath = DATA_DIR + "/TLData/TLDataTradeBond/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_num_of_args_less_than_8", syntaxError = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_num_of_args_more_than_9", syntaxError = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz", 1)
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("tradeBondUser1") } catch(err) { print(err) }
+go
+
+createUser("tradeBondUser1", "123456")
+
+loadTLTradeBond("tradeBondUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// Date range
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_endDate_less_than_startDate", exception = 1
+loadTLTradeBond(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_date_range_without_trade_date", exception = 1
+loadTLTradeBond(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, loadType, "sz")
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_NULL", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, NULL, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_date", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_string_vector", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_unexists", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_missing_file_all", exception = 1
+// No required CSV files or ZIP archives on this date.
+loadTLTradeBond(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "all")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_missing_file_sh", exception = 1
+loadTLTradeBond(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_missing_file_sz", exception = 1
+loadTLTradeBond(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_not_csv", exception = 1
+// Invalid content in 20230202/mdl_6_44_0.csv.
+loadTLTradeBond(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_schema_not_match", exception = 1
+// Missing columns in 20230201/mdl_6_44_0.csv.
+loadTLTradeBond(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_filePath_colType_not_match", exception = 1
+// Invalid numeric data in 20230201/mdl_4_21_0.csv.
+// The malformed record has Type="T".
+// loadTLTradeBond(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_empty_file", exception = 1
+// Zero-byte 20230209/mdl_6_44_0.csv.
+loadTLTradeBond(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, loadType, "sz")
+
+
+// loadType
+// Invalid values are expected to raise exceptions.
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_loadType_NULL", exception = 1
+// loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, NULL, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_loadType_int", exception = 1
+// loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, 1, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_loadType_string_vector", exception = 1
+// loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"], "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_loadType_unsupported_value", exception = 1
+// loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, "bat", "sz")
+
+
+// exchange
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_NULL", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, NULL)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_int", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, 1)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_string_vector", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, ["sz", "sh"])
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_unsupported_value", exception = 1
+loadTLTradeBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "hello")
+
+
+// Dates before source mappings exist
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sh_before_supported_date", exception = 1
+loadTLTradeBond(userName, password, 2021.12.17, 2021.12.17, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sz_before_supported_date", exception = 1
+loadTLTradeBond(userName, password, 2022.05.13, 2022.05.13, dbname, tableName, filePath, loadType, "sz")
+
+
+// Single-day / multi-day imports
+// Prepare 99 distinct Shenzhen trades per day.
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == 2023.02.06)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLTradeBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 1, re.size() == 99
+
+r = loadTLTradeBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 2, re.size() == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "daily", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Exchange selection
+// Prepare 99 distinct output trades per exchange on 20230208.
+// Shenzhen: mdl_6_44_0.csv.
+// Shanghai: mdl_4_21_0.csv; matching trades have Type="T".
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_sh"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_sz"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_exchange_default"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+
+// Data size
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One distinct record in 20230210/mdl_6_44_0.csv.
+r = loadTLTradeBond(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2000 distinct Type="T" records in 20230213/mdl_4_21_0.csv.
+r = loadTLTradeBond(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_more_than_2000000_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2100000 distinct Type="T" records in 20230214/mdl_4_21_0.csv.
+r = loadTLTradeBond(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2100000
+
+
+// Duplicate Shenzhen trades
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sz_duplicate_trades"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 source records: two identical copies of each of 99 trades.
+r = loadTLTradeBond(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Duplicate Shanghai trades
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sh_duplicate_trades"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 Type="T" records: two identical copies of each of 99 trades.
+r = loadTLTradeBond(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Shanghai Type filtering
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sh_filters_Type"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Four records with Type: T, T, A, D.
+// Their TradeIndex values are 1, 2, 3, 4.
+// All four records have distinct deduplication keys.
+r = loadTLTradeBond(userName, password, 2023.02.16, 2023.02.16, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName) order by TradeIndex
+
+assert 1, re.size() == 2
+assert 2, all(re.TradeIndex == 1..2)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sh_no_trade_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Valid nonempty mdl_4_21_0.csv containing only Type="A" and Type="D".
+r = loadTLTradeBond(userName, password, 2023.02.15, 2023.02.15, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 0
+
+
+// Shenzhen TradeBSFlag is filled with NULL.
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sz_tradeBSFlag_NULL"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Three records with ApplSeqNum 1, 2, 3.
+// BidApplSeqNum / OfferApplSeqNum: (20, 10), (10, 20), (10, 10).
+r = loadTLTradeBond(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName) order by ApplSeqNum
+
+assert 1, re.size() == 3
+assert 2, all(isNull(re.TradeBSFlag))
+
+
+// Shanghai TradeBSFlag is preserved from the source.
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sh_tradeBSFlag"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Three Type="T" records with TradeIndex 1, 2, 3.
+// Source TradeBSFlag values: B, S, N.
+r = loadTLTradeBond(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName) order by TradeIndex
+
+assert 1, re.size() == 3
+assert 2, re.TradeBSFlag[0] == "B"
+assert 3, re.TradeBSFlag[1] == "S"
+assert 4, re.TradeBSFlag[2] == "N"
+
+
+// Shanghai source values and supplemental fields
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeBond_sh_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One Type="T" record:
+// SecurityID=110001, TradeTime=09:30:00.000, ChannelNo=1,
+// TradeIndex=7, BidApplSeqNum=20, OfferApplSeqNum=10,
+// TradePrice=100.5, TradeQty=200, TradeMoney=20100,
+// TradeBSFlag=B.
+r = loadTLTradeBond(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.SecurityID[0] == "110001"
+assert 3, re.TradeTime[0] == 2023.02.24T09:30:00.000
+assert 4, re.ChannelNo[0] == 1
+assert 5, re.TradeIndex[0] == 7
+assert 6, re.BidApplSeqNum[0] == 20
+assert 7, re.OfferApplSeqNum[0] == 10
+assert 8, re.TradePrice[0] == 100.5
+assert 9, re.TradeQty[0] == 200
+assert 10, re.TradeMoney[0] == 20100
+assert 11, re.TradeBSFlag[0] == "B"
+assert 12, isNull(re.BizIndex[0])
+assert 13, isNull(re.DataStatus[0])
+assert 14, isNull(re.MDStreamID[0])
+assert 15, isNull(re.SecurityIDSource[0])
+assert 16, isNull(re.ExecType[0])
+assert 17, isNull(re.ApplSeqNum[0])
+
+use ImportTLData::loadTLTrade
+

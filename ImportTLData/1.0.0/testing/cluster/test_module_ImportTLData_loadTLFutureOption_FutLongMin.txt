@@ -1,0 +1,1297 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/../../../plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLFutureOption
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_prepare"
+login("admin", "123456")
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_fut15min"
+tableName = "min"
+filePath = DATA_DIR + "/TLData/TLDataFut15Min/"
+
+// Fixture directory: TLDataFut15Min/YYYYMMDD/.
+// CSV/TXT files have matching .zip backups; 20230306 contains ZIP archives only.
+// Original L1_data, L2_future and L2_option samples are kept outside this fixture directory.
+// Source: future_price15minYYYYMMDD.txt
+// 20230206 / 20230207: 99 distinct records in total.
+// 20230210: one record in total.
+// 20230213 / 20230214: 2000 / 2100000 records in total.
+// All large-file records have distinct source deduplication keys.
+// 20230227: two identical copies of each of 99 records in total.
+// 20230228: two records in total, differing only in closeprice (100.125 / 100.25).
+// 20230223: mapping fixtures described by the field-mapping cases below.
+// Source dates must match the test date unless a case explicitly says otherwise.
+// Keep ZIP archives available for repeated imports.
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_num_of_args_less_than_8", syntaxError = 1
+loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_num_of_args_more_than_9", syntaxError = 1
+loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch", "all", 1)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+try { deleteUser("tlFut15MinUser1") } catch(err) { print(err) }
+go
+
+createUser("tlFut15MinUser1", "123456")
+
+loadTLFut15Min("tlFut15MinUser1", password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_restore_admin"
+login("admin", "123456")
+try { deleteUser("tlFut15MinUser1") } catch(err) { print(err) }
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_endDate_less_than_startDate", exception = 1
+loadTLFut15Min(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_date_range_without_trade_date", exception = 1
+loadTLFut15Min(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_NULL", exception = 1
+loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, NULL, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_date", exception = 1
+loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_string_vector", exception = 1
+loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, [filePath], "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_unexists", exception = 1
+loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, "/unexists", "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_missing_file", exception = 1
+// No required source files or ZIP archives on 20230203.
+loadTLFut15Min(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_invalid_content", exception = 1
+// Invalid binary content in the source data file.
+// All other required files and columns are valid.
+loadTLFut15Min(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_schema_not_match", exception = 1
+// Missing source columns in the source data file.
+// All other required files and columns are valid.
+loadTLFut15Min(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, "batch")
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_filePath_colType_not_match", exception = 1
+// Invalid numeric text in closeprice in the source data file.
+// All other required files and columns are valid.
+// loadTLFut15Min(userName, password, 2023.02.21, 2023.02.21, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_empty_file", exception = 1
+// The source TXT is zero-byte.
+loadTLFut15Min(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, "batch")
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_loadType_NULL", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, NULL)
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_loadType_int", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, 1)
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_loadType_string_vector", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"])
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_loadType_unsupported_value", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "bat")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == startDate)
+assert 3, r.size() > 0
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == startDate)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+before = select * from loadTable(dbname, tableName) order by CONTRACTID, TradeTime
+
+r = loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+after = select * from loadTable(dbname, tableName) order by CONTRACTID, TradeTime
+
+assert 1, before.size() == 99
+assert 2, after.size() == 99
+assert 3, each(eqObj, before.values(), after.values())
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_reimport_preserves_other_date"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLFut15Min(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+r = loadTLFut15Min(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "daily")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_more_than_2000000_rows"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+
+// r = loadTLFut15Min(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch")
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2100000
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_submitJob"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+// // Initialize the table before submitting concurrent imports.
+// loadTLFut15Min(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch")
+
+// job3 = submitJob("loadTLFut15Min_job3", "", loadTLFut15Min, userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch")
+// job2 = submitJob("loadTLFut15Min_job2", "", loadTLFut15Min, userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch")
+
+// getJobReturn(job2, true)
+// getJobReturn(job3, true)
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2102001
+// assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.10) == 1
+// assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.13) == 2000
+// assert 4, (exec count(*) from re where date(TradeTime) = 2023.02.14) == 2100000
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_same_contract_time_different_price"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut15Min(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2
+assert 2, (exec count(*) from re where closeprice = 100.125) == 1
+assert 3, (exec count(*) from re where closeprice = 100.25) == 1
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_source_zip_only"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Only source ZIP archives exist initially; each source contains 99 distinct records.
+r = loadTLFut15Min(userName, password, 2023.03.06, 2023.03.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_source_uncompressed_file"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Restore uncompressed files from their ZIP backups before every run.
+// The loader selects these CSV/TXT files first; each source contains 99 distinct records.
+zip::unzip(filePath + "20230307/future_price15min20230307.txt.zip", filePath + "20230307/")
+assert 1, exists(filePath + "20230307/future_price15min20230307.txt")
+
+r = loadTLFut15Min(userName, password, 2023.03.07, 2023.03.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 2, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_zero_volume"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record per source; volume=0, value=0.
+r = loadTLFut15Min(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, all(re.volume == 0)
+assert 3, all(re.value == 0)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source row: CLEARINGDAY=TDATE=20230223, CONTRACTID=IF2403,
+// MARKET=CCFX, Offset=34200, bartime=09:30,
+// closeprice=100.125, openprice=100.25, highprice=100.5, lowprice=100,
+// volume=12345678901, value=1250.5, vwap=100.125, OPENINTS=12345678902.
+r = loadTLFut15Min(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.columns() == 14
+assert 3, re.CLEARINGDAY[0] == 2023.02.23
+assert 4, re.TradeTime[0] == 2023.02.23T09:30:00.000
+assert 5, re.CONTRACTID[0] == "IF2403"
+assert 6, re.MARKET[0] == "CCFX"
+assert 7, re.Offset[0] == 34200l
+assert 8, re.bartime[0] == 09:30m
+assert 9, re.closeprice[0] == 100.125
+assert 10, re.openprice[0] == 100.25
+assert 11, re.highprice[0] == 100.5
+assert 12, re.lowprice[0] == 100.0
+assert 13, re.volume[0] == 12345678901l
+assert 14, re.value[0] == 1250.5
+assert 15, re.vwap[0] == 100.125
+assert 16, re.OPENINTS[0] == 12345678902l
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_CLEARINGDAY_differs_from_TDATE"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Source CLEARINGDAY=20230222, TDATE=20230221, bartime=21:00; preserve both dates.
+r = loadTLFut15Min(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.CLEARINGDAY[0] == 2023.02.22
+assert 3, re.TradeTime[0] == 2023.02.21T21:00:00.000
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut15Min_clear"
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_prepare"
+login("admin", "123456")
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_fut30min"
+tableName = "min"
+filePath = DATA_DIR + "/TLData/TLDataFut30Min/"
+
+// Fixture directory: TLDataFut30Min/YYYYMMDD/.
+// CSV/TXT files have matching .zip backups; 20230306 contains ZIP archives only.
+// Original L1_data, L2_future and L2_option samples are kept outside this fixture directory.
+// Source: future_price30minYYYYMMDD.txt
+// 20230206 / 20230207: 99 distinct records in total.
+// 20230210: one record in total.
+// 20230213 / 20230214: 2000 / 2100000 records in total.
+// All large-file records have distinct source deduplication keys.
+// 20230227: two identical copies of each of 99 records in total.
+// 20230228: two records in total, differing only in closeprice (100.125 / 100.25).
+// 20230223: mapping fixtures described by the field-mapping cases below.
+// Source dates must match the test date unless a case explicitly says otherwise.
+// Keep ZIP archives available for repeated imports.
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_num_of_args_less_than_8", syntaxError = 1
+loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_num_of_args_more_than_9", syntaxError = 1
+loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch", "all", 1)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+try { deleteUser("tlFut30MinUser1") } catch(err) { print(err) }
+go
+
+createUser("tlFut30MinUser1", "123456")
+
+loadTLFut30Min("tlFut30MinUser1", password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_restore_admin"
+login("admin", "123456")
+try { deleteUser("tlFut30MinUser1") } catch(err) { print(err) }
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_endDate_less_than_startDate", exception = 1
+loadTLFut30Min(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_date_range_without_trade_date", exception = 1
+loadTLFut30Min(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_NULL", exception = 1
+loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, NULL, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_date", exception = 1
+loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_string_vector", exception = 1
+loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, [filePath], "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_unexists", exception = 1
+loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, "/unexists", "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_missing_file", exception = 1
+// No required source files or ZIP archives on 20230203.
+loadTLFut30Min(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_invalid_content", exception = 1
+// Invalid binary content in the source data file.
+// All other required files and columns are valid.
+loadTLFut30Min(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_schema_not_match", exception = 1
+// Missing source columns in the source data file.
+// All other required files and columns are valid.
+loadTLFut30Min(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, "batch")
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_filePath_colType_not_match", exception = 1
+// Invalid numeric text in closeprice in the source data file.
+// All other required files and columns are valid.
+// loadTLFut30Min(userName, password, 2023.02.21, 2023.02.21, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_empty_file", exception = 1
+// The source TXT is zero-byte.
+loadTLFut30Min(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, "batch")
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_loadType_NULL", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, NULL)
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_loadType_int", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, 1)
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_loadType_string_vector", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"])
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_loadType_unsupported_value", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "bat")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == startDate)
+assert 3, r.size() > 0
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == startDate)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+before = select * from loadTable(dbname, tableName) order by CONTRACTID, TradeTime
+
+r = loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+after = select * from loadTable(dbname, tableName) order by CONTRACTID, TradeTime
+
+assert 1, before.size() == 99
+assert 2, after.size() == 99
+assert 3, each(eqObj, before.values(), after.values())
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_reimport_preserves_other_date"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLFut30Min(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+r = loadTLFut30Min(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "daily")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_more_than_2000000_rows"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+
+// r = loadTLFut30Min(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch")
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2100000
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_submitJob"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+// // Initialize the table before submitting concurrent imports.
+// loadTLFut30Min(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch")
+
+// job3 = submitJob("loadTLFut30Min_job3", "", loadTLFut30Min, userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch")
+// job2 = submitJob("loadTLFut30Min_job2", "", loadTLFut30Min, userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch")
+
+// getJobReturn(job2, true)
+// getJobReturn(job3, true)
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2102001
+// assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.10) == 1
+// assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.13) == 2000
+// assert 4, (exec count(*) from re where date(TradeTime) = 2023.02.14) == 2100000
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_same_contract_time_different_price"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut30Min(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2
+assert 2, (exec count(*) from re where closeprice = 100.125) == 1
+assert 3, (exec count(*) from re where closeprice = 100.25) == 1
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_source_zip_only"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Only source ZIP archives exist initially; each source contains 99 distinct records.
+r = loadTLFut30Min(userName, password, 2023.03.06, 2023.03.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_source_uncompressed_file"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Restore uncompressed files from their ZIP backups before every run.
+// The loader selects these CSV/TXT files first; each source contains 99 distinct records.
+zip::unzip(filePath + "20230307/future_price30min20230307.txt.zip", filePath + "20230307/")
+assert 1, exists(filePath + "20230307/future_price30min20230307.txt")
+
+r = loadTLFut30Min(userName, password, 2023.03.07, 2023.03.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 2, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_zero_volume"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record per source; volume=0, value=0.
+r = loadTLFut30Min(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, all(re.volume == 0)
+assert 3, all(re.value == 0)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source row: CLEARINGDAY=TDATE=20230223, CONTRACTID=IF2403,
+// MARKET=CCFX, Offset=34200, bartime=09:30,
+// closeprice=100.125, openprice=100.25, highprice=100.5, lowprice=100,
+// volume=12345678901, value=1250.5, vwap=100.125, OPENINTS=12345678902.
+r = loadTLFut30Min(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.columns() == 14
+assert 3, re.CLEARINGDAY[0] == 2023.02.23
+assert 4, re.TradeTime[0] == 2023.02.23T09:30:00.000
+assert 5, re.CONTRACTID[0] == "IF2403"
+assert 6, re.MARKET[0] == "CCFX"
+assert 7, re.Offset[0] == 34200l
+assert 8, re.bartime[0] == 09:30m
+assert 9, re.closeprice[0] == 100.125
+assert 10, re.openprice[0] == 100.25
+assert 11, re.highprice[0] == 100.5
+assert 12, re.lowprice[0] == 100.0
+assert 13, re.volume[0] == 12345678901l
+assert 14, re.value[0] == 1250.5
+assert 15, re.vwap[0] == 100.125
+assert 16, re.OPENINTS[0] == 12345678902l
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_CLEARINGDAY_differs_from_TDATE"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Source CLEARINGDAY=20230222, TDATE=20230221, bartime=21:00; preserve both dates.
+r = loadTLFut30Min(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.CLEARINGDAY[0] == 2023.02.22
+assert 3, re.TradeTime[0] == 2023.02.21T21:00:00.000
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut30Min_clear"
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_prepare"
+login("admin", "123456")
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_fut60min"
+tableName = "min"
+filePath = DATA_DIR + "/TLData/TLDataFut60Min/"
+
+// Fixture directory: TLDataFut60Min/YYYYMMDD/.
+// CSV/TXT files have matching .zip backups; 20230306 contains ZIP archives only.
+// Original L1_data, L2_future and L2_option samples are kept outside this fixture directory.
+// Source: future_price60minYYYYMMDD.txt
+// 20230206 / 20230207: 99 distinct records in total.
+// 20230210: one record in total.
+// 20230213 / 20230214: 2000 / 2100000 records in total.
+// All large-file records have distinct source deduplication keys.
+// 20230227: two identical copies of each of 99 records in total.
+// 20230228: two records in total, differing only in closeprice (100.125 / 100.25).
+// 20230223: mapping fixtures described by the field-mapping cases below.
+// Source dates must match the test date unless a case explicitly says otherwise.
+// Keep ZIP archives available for repeated imports.
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_num_of_args_less_than_8", syntaxError = 1
+loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_num_of_args_more_than_9", syntaxError = 1
+loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch", "all", 1)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+try { deleteUser("tlFut60MinUser1") } catch(err) { print(err) }
+go
+
+createUser("tlFut60MinUser1", "123456")
+
+loadTLFut60Min("tlFut60MinUser1", password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_restore_admin"
+login("admin", "123456")
+try { deleteUser("tlFut60MinUser1") } catch(err) { print(err) }
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_endDate_less_than_startDate", exception = 1
+loadTLFut60Min(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_date_range_without_trade_date", exception = 1
+loadTLFut60Min(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_NULL", exception = 1
+loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, NULL, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_date", exception = 1
+loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_string_vector", exception = 1
+loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, [filePath], "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_unexists", exception = 1
+loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, "/unexists", "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_missing_file", exception = 1
+// No required source files or ZIP archives on 20230203.
+loadTLFut60Min(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_invalid_content", exception = 1
+// Invalid binary content in the source data file.
+// All other required files and columns are valid.
+loadTLFut60Min(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_schema_not_match", exception = 1
+// Missing source columns in the source data file.
+// All other required files and columns are valid.
+loadTLFut60Min(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, "batch")
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_filePath_colType_not_match", exception = 1
+// Invalid numeric text in closeprice in the source data file.
+// All other required files and columns are valid.
+// loadTLFut60Min(userName, password, 2023.02.21, 2023.02.21, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_empty_file", exception = 1
+// The source TXT is zero-byte.
+loadTLFut60Min(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, "batch")
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_loadType_NULL", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, NULL)
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_loadType_int", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, 1)
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_loadType_string_vector", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"])
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_loadType_unsupported_value", exception = 1
+// Invalid loadType is expected to be rejected.
+// loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "bat")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == startDate)
+assert 3, r.size() > 0
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == startDate)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+before = select * from loadTable(dbname, tableName) order by CONTRACTID, TradeTime
+
+r = loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+after = select * from loadTable(dbname, tableName) order by CONTRACTID, TradeTime
+
+assert 1, before.size() == 99
+assert 2, after.size() == 99
+assert 3, each(eqObj, before.values(), after.values())
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_reimport_preserves_other_date"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLFut60Min(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch")
+r = loadTLFut60Min(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "daily")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_more_than_2000000_rows"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+
+// r = loadTLFut60Min(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch")
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2100000
+
+
+// @testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_submitJob"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+// // Initialize the table before submitting concurrent imports.
+// loadTLFut60Min(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch")
+
+// job3 = submitJob("loadTLFut60Min_job3", "", loadTLFut60Min, userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch")
+// job2 = submitJob("loadTLFut60Min_job2", "", loadTLFut60Min, userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch")
+
+// getJobReturn(job2, true)
+// getJobReturn(job3, true)
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 2102001
+// assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.10) == 1
+// assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.13) == 2000
+// assert 4, (exec count(*) from re where date(TradeTime) = 2023.02.14) == 2100000
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_same_contract_time_different_price"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+
+r = loadTLFut60Min(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2
+assert 2, (exec count(*) from re where closeprice = 100.125) == 1
+assert 3, (exec count(*) from re where closeprice = 100.25) == 1
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_source_zip_only"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Only source ZIP archives exist initially; each source contains 99 distinct records.
+r = loadTLFut60Min(userName, password, 2023.03.06, 2023.03.06, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_source_uncompressed_file"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Restore uncompressed files from their ZIP backups before every run.
+// The loader selects these CSV/TXT files first; each source contains 99 distinct records.
+zip::unzip(filePath + "20230307/future_price60min20230307.txt.zip", filePath + "20230307/")
+assert 1, exists(filePath + "20230307/future_price60min20230307.txt")
+
+r = loadTLFut60Min(userName, password, 2023.03.07, 2023.03.07, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 2, re.size() == 99
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_zero_volume"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record per source; volume=0, value=0.
+r = loadTLFut60Min(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, all(re.volume == 0)
+assert 3, all(re.value == 0)
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source row: CLEARINGDAY=TDATE=20230223, CONTRACTID=IF2403,
+// MARKET=CCFX, Offset=34200, bartime=09:30,
+// closeprice=100.125, openprice=100.25, highprice=100.5, lowprice=100,
+// volume=12345678901, value=1250.5, vwap=100.125, OPENINTS=12345678902.
+r = loadTLFut60Min(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.columns() == 14
+assert 3, re.CLEARINGDAY[0] == 2023.02.23
+assert 4, re.TradeTime[0] == 2023.02.23T09:30:00.000
+assert 5, re.CONTRACTID[0] == "IF2403"
+assert 6, re.MARKET[0] == "CCFX"
+assert 7, re.Offset[0] == 34200l
+assert 8, re.bartime[0] == 09:30m
+assert 9, re.closeprice[0] == 100.125
+assert 10, re.openprice[0] == 100.25
+assert 11, re.highprice[0] == 100.5
+assert 12, re.lowprice[0] == 100.0
+assert 13, re.volume[0] == 12345678901l
+assert 14, re.value[0] == 1250.5
+assert 15, re.vwap[0] == 100.125
+assert 16, re.OPENINTS[0] == 12345678902l
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_CLEARINGDAY_differs_from_TDATE"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Source CLEARINGDAY=20230222, TDATE=20230221, bartime=21:00; preserve both dates.
+r = loadTLFut60Min(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.CLEARINGDAY[0] == 2023.02.22
+assert 3, re.TradeTime[0] == 2023.02.21T21:00:00.000
+
+
+@testing:case="test_module_ImportTLData_loadTLFutureOption_loadTLFut60Min_clear"
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}

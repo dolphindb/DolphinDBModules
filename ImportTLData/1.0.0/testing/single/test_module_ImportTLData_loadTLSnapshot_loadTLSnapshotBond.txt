@@ -1,0 +1,425 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLSnapshot
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_prepare"
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_snapshot_bond"
+tableName = "snapshot"
+filePath = DATA_DIR + "/TLData/TLDataSnapshotBond/"
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_num_of_args_less_than_8", syntaxError = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_num_of_args_more_than_9", syntaxError = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz", 1)
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("snapshotBondUser1") } catch(err) { print(err) }
+go
+
+createUser("snapshotBondUser1", "123456")
+
+loadTLSnapshotBond("snapshotBondUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// startDate / endDate
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_startDate_NULL", exception = 1
+loadTLSnapshotBond(userName, password, NULL, endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_startDate_string", exception = 1
+loadTLSnapshotBond(userName, password, "2023.02.06", endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_startDate_date_vector", exception = 1
+loadTLSnapshotBond(userName, password, [2023.02.06], endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_endDate_NULL", exception = 1
+loadTLSnapshotBond(userName, password, startDate, NULL, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_endDate_string", exception = 1
+loadTLSnapshotBond(userName, password, startDate, "2023.02.06", dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_endDate_date_vector", exception = 1
+loadTLSnapshotBond(userName, password, startDate, [2023.02.06], dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_endDate_less_than_startDate", exception = 1
+loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_date_range_without_trade_date", exception = 1
+loadTLSnapshotBond(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, loadType, "sz")
+
+
+// dbname / tableName
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_dbname_NULL", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, NULL, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_dbname_int", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, 1, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_dbname_string_vector", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, [dbname], tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_tableName_NULL", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, NULL, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_tableName_int", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, 1, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_tableName_string_vector", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, [tableName], filePath, loadType, "sz")
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_NULL", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, NULL, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_date", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_string_vector", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_unexists", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_missing_file_all", exception = 1
+// No required source files on this date.
+loadTLSnapshotBond(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "all")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_missing_file_sh", exception = 1
+loadTLSnapshotBond(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_missing_file_sz", exception = 1
+loadTLSnapshotBond(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_not_csv", exception = 1
+// Invalid content in mdl_6_42_0.csv; mdl_6_47_0.csv is valid.
+loadTLSnapshotBond(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_schema_not_match", exception = 1
+// Missing columns in mdl_6_42_0.csv; mdl_6_47_0.csv is valid.
+loadTLSnapshotBond(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_filePath_colType_not_match", exception = 1
+// Invalid numeric data in mdl_4_20_0.csv; mdl_4_22_0.csv is valid.
+// loadTLSnapshotBond(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_empty_file", exception = 1
+// Zero-byte mdl_6_42_0.csv; mdl_6_47_0.csv is valid.
+loadTLSnapshotBond(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, loadType, "sz")
+
+
+// loadType
+
+// @testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_loadType_NULL", exception = 1
+// loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, NULL, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_loadType_int", exception = 1
+// loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, 1, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_loadType_string_vector", exception = 1
+// loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"], "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_loadType_unsupported_value", exception = 1
+// loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, "bat", "sz")
+
+
+// exchange
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_NULL", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, NULL)
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_int", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, 1)
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_string_vector", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, ["sz", "sh"])
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_unsupported_value", exception = 1
+loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "hello")
+
+
+// Missing individual dependencies
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_sz_missing_main_snapshot", exception = 1
+// Only mdl_6_47_0.csv exists.
+loadTLSnapshotBond(userName, password, 2023.02.16, 2023.02.16, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_sz_missing_order_queue", exception = 1
+// Only mdl_6_42_0.csv exists.
+loadTLSnapshotBond(userName, password, 2023.02.17, 2023.02.17, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_sh_missing_order_queue", exception = 1
+// Only mdl_4_20_0.csv exists.
+loadTLSnapshotBond(userName, password, 2023.02.21, 2023.02.21, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_sh_missing_main_snapshot", exception = 1
+// Only mdl_4_22_0.csv exists.
+loadTLSnapshotBond(userName, password, 2023.03.02, 2023.03.02, dbname, tableName, filePath, loadType, "sh")
+
+
+// Dates before source mappings exist
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_sh_before_supported_date", exception = 1
+loadTLSnapshotBond(userName, password, 2021.12.17, 2021.12.17, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_sz_before_supported_date", exception = 1
+loadTLSnapshotBond(userName, password, 2022.05.13, 2022.05.13, dbname, tableName, filePath, loadType, "sz")
+
+
+// TotalVolumeTrade decreases
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_totalVolumeTrade_decreases", exception = 1
+// Same security, increasing TradeTime, TotalVolumeTrade: 100, 200, 150.
+// Both source files are otherwise valid.
+loadTLSnapshotBond(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, loadType, "sz")
+
+
+// Single-day / multi-day imports
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+r = loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 2, re.size() == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "daily", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Exchange selection
+// Prepare 99 output snapshots for each exchange on 20230208.
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_sh"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_sz"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_exchange_default"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Data size
+// Prepare valid queue files with unique matching keys.
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSnapshotBond(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+
+// Equal cumulative volume is allowed.
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_totalVolumeTrade_equal"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Same security, distinct TradeTime, TotalVolumeTrade: 100, 100, 100.
+r = loadTLSnapshotBond(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 3
+
+
+// Volume validation is performed separately for each security.
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_totalVolumeTrade_group_by_security"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Security A: 100, 200; security B: 10, 20.
+// Prepare four main snapshots and unique matching queue keys.
+r = loadTLSnapshotBond(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 4
+
+
+// Queue records do not match the main snapshots.
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_queue_join_keys_not_match"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Prepare 99 distinct main snapshots with nondecreasing volume.
+// The queue file is valid but contains different SecurityID values.
+r = loadTLSnapshotBond(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Duplicate main snapshots
+
+@testing:case="test_module_ImportTLData_loadTLSnapshot_loadTLSnapshotBond_duplicate_main_snapshots"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Prepare 198 main records: two identical copies of each of 99 snapshots.
+// LocalTime and SeqNo must also remain identical within each pair.
+// The queue file contains unique matching keys for each side.
+r = loadTLSnapshotBond(userName, password, 2023.03.01, 2023.03.01, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+

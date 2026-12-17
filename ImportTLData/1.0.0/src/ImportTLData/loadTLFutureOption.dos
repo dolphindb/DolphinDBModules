@@ -1,0 +1,750 @@
+module ImportTLData::loadTLFutureOption
+
+/*
+ * @Brief: Import futures, options and Hong Kong market data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+use ImportTLData::setting
+/*
+文件名称 = 种类_交易所l2_日期.csv
+种类:
+	期货：
+		future(TICK行情)
+		futcmb(组合行情)
+		futorderq(最优价十笔委托)
+		futtqs(成交量统计)
+	期权：
+		opt(TICK行情)
+		opttqs(成交量统计)
+		optorderq(最优价十笔委托)
+
+交易所：
+	上海期货交易所 (xsge)
+	上海国际能源交易中心 (xsie)
+	郑州商品交易所 (xzce)
+	大连商品交易所 (xdce)
+	广州期货交易所 (xgfe)
+	中国金融期货交易所 (ccfx)
+*/
+// Tick 行情
+def loadXsgeTickFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xsgeTickFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xsgeTickFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXsieTickFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xsieTickFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xsieTickFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXzceTickFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xzceTickFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xzceTickFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXdceTickFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xdceTickFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xdceTickFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXgfeTickFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xgfeTickFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xgfeTickFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadCcfxTickFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("ccfxTickFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "ccfxTickFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXsgeTickOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xsgeTickOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xsgeTickOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXsieTickOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xsieTickOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xsieTickOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXzceTickOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xzceTickOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xzceTickOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXdceTickOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xdceTickOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xdceTickOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXgfeTickOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xgfeTickOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xgfeTickOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadCcfxTickOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("ccfxTickOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "ccfxTickOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+
+// cmb(组合行情)
+def loadXzceCmbFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xzceCmbFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xzceCmbFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXdceCmbFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xdceCmbFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xdceCmbFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXgfeCmbFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xgfeCmbFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xgfeCmbFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+// orderq(最优价十笔委托)
+def loadXdceOrderqFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xdceOrderqFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xdceOrderqFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXgfeOrderqFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xgfeOrderqFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xgfeOrderqFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXdceOrderqOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xdceOrderqOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xdceOrderqOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXgfeOrderqOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xgfeOrderqOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xgfeOrderqOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+// tqs(成交量统计)
+def loadXdceTqsFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xdceTqsFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xdceTqsFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXgfeTqsFut(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xgfeTqsFut", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xgfeTqsFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXdceTqsOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xdceTqsOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xdceTqsOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadXgfeTqsOpt(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("xgfeTqsOpt", dataRange , filePath, loadDate, infoTb, totalFilesMap)
+    tableToDdb(tb, "xgfeTqsOpt", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+
+// 所有交易所的期货tick行情
+/*
+ * @FunctionName: loadTLFutTick
+ * @Brief: Import DataYes data using loadTLFutTick; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFutTick("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFutTick(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = `xsgeTickFut`xsieTickFut`xzceTickFut`xdceTickFut`xgfeTickFut`ccfxTickFut
+    loadFuncs = [loadXsgeTickFut, loadXsieTickFut, loadXzceTickFut, loadXdceTickFut,loadXgfeTickFut,loadCcfxTickFut]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+// 所有交易所的期货组合行情
+/*
+ * @FunctionName: loadTLFutCmb
+ * @Brief: Import DataYes data using loadTLFutCmb; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFutCmb("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFutCmb(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = `xzceCmbFut`xdceCmbFut`xgfeCmbFut
+    loadFuncs = [loadXzceCmbFut, loadXdceCmbFut, loadXgfeCmbFut]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+// 所有交易所的期货最优价十笔委托
+/*
+ * @FunctionName: loadTLFutOrderq
+ * @Brief: Import DataYes data using loadTLFutOrderq; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFutOrderq("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFutOrderq(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = `xdceOrderqFut`xgfeOrderqFut
+    loadFuncs = [loadXdceOrderqFut, loadXgfeOrderqFut]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+// 所有交易所的期货成交量统计
+/*
+ * @FunctionName: loadTLFutTqs
+ * @Brief: Import DataYes data using loadTLFutTqs; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFutTqs("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFutTqs(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = `xdceTqsFut`xgfeTqsFut
+    loadFuncs = [loadXdceTqsFut, loadXgfeTqsFut]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+// 所有交易所的期权tick行情
+/*
+ * @FunctionName: loadTLOptTick
+ * @Brief: Import DataYes data using loadTLOptTick; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLOptTick("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLOptTick(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = `xsgeTickOpt`xsieTickOpt`xzceTickOpt`xdceTickOpt`xgfeTickOpt`ccfxTickOpt
+    loadFuncs = [loadXsgeTickOpt, loadXsieTickOpt, loadXzceTickOpt, loadXdceTickOpt,loadXgfeTickOpt,loadCcfxTickOpt]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+// 所有交易所的期权最优价十笔委托
+/*
+ * @FunctionName: loadTLOptOrderq
+ * @Brief: Import DataYes data using loadTLOptOrderq; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLOptOrderq("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLOptOrderq(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = `xdceOrderqOpt`xgfeOrderqOpt
+    loadFuncs = [loadXdceOrderqOpt, loadXgfeOrderqOpt]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+// 所有交易所的期权成交量统计
+/*
+ * @FunctionName: loadTLOptTqs
+ * @Brief: Import DataYes data using loadTLOptTqs; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLOptTqs("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLOptTqs(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = `xdceTqsOpt`xgfeTqsOpt
+    loadFuncs = [loadXdceTqsOpt, loadXgfeTqsOpt]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+// ccfx的期货L1数据
+def loadCcfxFutL1(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("multiCcfxL1Fut", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "multiCcfxL1Fut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+// ccfx的期货分钟线数据
+def loadCcfxFutMin1(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("multiCcfxMinFut", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "multiCcfxMinFut", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLFutL1
+ * @Brief: Import DataYes data using loadTLFutL1; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFutL1("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFutL1(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["multiCcfxL1Fut"]
+    loadFuncs = [loadCcfxFutL1]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLFutMin1
+ * @Brief: Import DataYes data using loadTLFutMin1; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFutMin1("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFutMin1(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["multiCcfxMinFut"]
+    loadFuncs = [loadCcfxFutMin1]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+// 期货分钟线数据，只有一个文件
+def loadFuture1Min(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("future1M", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "future1M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadFuture3Min(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("future3M", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "future3M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadFuture5Min(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("future5M", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "future5M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadFuture15Min(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("future15M", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "future15M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadFuture30Min(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("future30M", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "future30M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadFuture60Min(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("future60M", dataRange , filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "future60M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLFut1Min
+ * @Brief: Import DataYes data using loadTLFut1Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFut1Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFut1Min(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["future1M"]
+    loadFuncs = [loadFuture1Min]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLFut3Min
+ * @Brief: Import DataYes data using loadTLFut3Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFut3Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFut3Min(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["future3M"]
+    loadFuncs = [loadFuture3Min]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLFut5Min
+ * @Brief: Import DataYes data using loadTLFut5Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFut5Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFut5Min(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["future5M"]
+    loadFuncs = [loadFuture5Min]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLFut15Min
+ * @Brief: Import DataYes data using loadTLFut15Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFut15Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFut15Min(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["future15M"]
+    loadFuncs = [loadFuture15Min]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLFut30Min
+ * @Brief: Import DataYes data using loadTLFut30Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFut30Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFut30Min(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["future30M"]
+    loadFuncs = [loadFuture30Min]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLFut60Min
+ * @Brief: Import DataYes data using loadTLFut60Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector; default: "all". Some single-source import functions retain this parameter for API compatibility.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFut60Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFut60Min(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    dataTypes = ["future60M"]
+    loadFuncs = [loadFuture60Min]
+
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+//-----------------------
+//指数期权tick行情
+def loadIndexOptionTick(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("indexOptionTick", dataRange, filePath, loadDate, infoTb, totalFilesMap, "\t")
+    tableToDdb(tb, "indexOptionTick", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = true)
+}
+
+/*
+ * @FunctionName: loadTLIndexOptionTick
+ * @Brief: Import DataYes data using loadTLIndexOptionTick; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLIndexOptionTick("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLIndexOptionTick(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType){
+    dataTypes = [`indexOptionTick]
+    loadFuncs = [loadIndexOptionTick]
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+//期货期权tick行情
+def loadFutOptionTick(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("futOptionTick", dataRange, filePath, loadDate, infoTb, totalFilesMap,"\t")
+    tableToDdb(tb, "futOptionTick", loadDate, dbname, tableName, infoTb, exchange = "czce", isSplit = true)
+}
+
+/*
+ * @FunctionName: loadTLFuturesOptionTick
+ * @Brief: Import DataYes data using loadTLFuturesOptionTick; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLFuturesOptionTick("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLFuturesOptionTick(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType){
+    dataTypes = [`futOptionTick]
+    loadFuncs = [loadFutOptionTick]
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+//ETF期权tick行情
+def loadetfOptionTick(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("etfOptionTick", dataRange, filePath, loadDate, infoTb, totalFilesMap,"\t")
+    tableToDdb(tb, "etfOptionTick", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = true)
+}
+
+/*
+ * @FunctionName: loadTLetfOptionTick
+ * @Brief: Import DataYes data using loadTLetfOptionTick; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLetfOptionTick("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLetfOptionTick(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType){
+    dataTypes = [`etfOptionTick]
+    loadFuncs = [loadetfOptionTick]
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+
+
+// 港交所 Tick 行情
+def loadHKExTick(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("hkexTick", dataRange, filePath, loadDate, infoTb, totalFilesMap,"\t")
+    tableToDdb(tb, "hkexTick", loadDate, dbname, tableName, infoTb, exchange = "hk", isSplit = true)
+}
+
+/*
+ * @FunctionName: loadTLHKExTick
+ * @Brief: Import DataYes data using loadTLHKExTick; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLFutureOption
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLHKExTick("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLHKExTick(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType){
+    dataTypes = [`hkexTick]
+    loadFuncs = [loadHKExTick]
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}

@@ -1,0 +1,257 @@
+module ImportTLData::loadTLSnapshot
+
+/*
+ * @Brief: Import Shanghai and Shenzhen stock and bond snapshots.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::processSnapshot
+use ImportTLData::utils
+use ImportTLData::setting
+
+def loadSnapshotTemplate(exchange,mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    if(exchange == "szStock"){
+        dataType = "szSnapshotStock"
+        if(loadDate > 2016.05.06){
+            tmpData2 = loadCsvToTable("szBestsell50Stock", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+            tmpData3 = loadCsvToTable("szBestbuy50Stock", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+            tmpData2 = select TradeTime, SecurityID, nullFill(NumImageStatus,tmpData3.NumImageStatus) as NumImageStatus, OfferOrders,tmpData3.OfferOrders as BidOrders from lj(tmpData2, tmpData3, `TradeTime`SecurityID)
+            tmpData3 = NULL
+        }else{
+            tmpData2 = loadCsvToTable("szBestsell50Stock", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+        }
+    }else if (exchange == "shStock"){
+        dataType = "shSnapshotStock"
+        tmpData2 = loadCsvToTable("shBestsellbuy50Stock", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+    }else if (exchange == "szBond"){
+        dataType = "szSnapshotBond"
+        tmpData2 = loadCsvToTable("szBestsellbuyBond", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+    }else if (exchange == "shBond"){
+        dataType = "shSnapshotBond"
+        tmpData2 = loadCsvToTable("shBestsellbuyBond", dataRange, filePath, loadDate, infoTb, totalFilesMap)
+    }
+    tmpData1 = loadCsvToTable(dataType, dataRange, filePath, loadDate, infoTb, totalFilesMap)
+    //在内存进行异常数据检测，TotalVolumeTrade不满足单调递增，运行日志输出错误
+    tmp = exec iif(cumcount(TotalVolumeTrade) ==1, 0, deltas(TotalVolumeTrade)) from tmpData1 context by SecurityID csort TradeTime
+    if(tmp[tmp<0].size()>0){
+        throw dataType + " 的TotalVolumeTrade不满足单调递增条件!"
+    }
+    // 删除已有数据
+    dateFile = temporalFormat(loadDate, "yyyyMMdd")
+    pt = loadTable(dbname, tableName)
+    msgInfo, msgWarn, msgError = getMsgType(dataType,loadDate,loadDate)
+    n = (exec count(*) from pt where date(tradetime) = loadDate and market = exchange[:2])[0]
+    msg = msgInfo + "正在删除 " + dataType + " 在 " + loadDate + " 已有数据共 " + n + "条!"
+    writeRunLog(msg, infoTb)
+    delete from pt where date(tradetime) = loadDate and market = exchange[:2]
+    msg = msgInfo + "删除完毕..."
+    writeRunLog(msg, infoTb)
+
+    msg= msgInfo + "开始导入" + dataType + ", 导入时间是: " + loadDate
+    writeRunLog(msg, infoTb)
+
+    snapshot = loadTable(dbname, tableName)
+    snapshotTBsch = table(1:0, snapshot.schema()[`colDefs][`name],snapshot.schema()[`colDefs][`typeString])
+
+    //把一天的数据切成多个小份，分批导入数据库
+    pt = loadTable(dbname, tableName)
+    sche = schema(pt)
+    parCols = sche.partitionColumnName
+    parType = sche.partitionTypeName
+    parSchema = sche.partitionSchema
+    hash = 1
+    s = 0
+    idx = find(parType, "HASH")
+    hashNum = parSchema[idx]
+    parCol = parCols[idx]
+    for (hash in til(hashNum)){
+        whereCon = parseExpr(stringFormat("hashBucket(%W, %W) == %W", parCol, string(hashNum), string(hash)))
+        tmpData3 = sql(sqlCol("*"), tmpData1, whereCon).eval()
+        tmpData4 = sql(sqlCol("*"), tmpData2, whereCon).eval()
+        tmpData3 = lj(tmpData3, tmpData4, `TradeTime`SecurityID)
+        if("tmpData4_NumImageStatus" in colNames(tmpData3)){
+            dropColumns!(tmpData3,`tmpData4_NumImageStatus)
+        }
+        tmpData4 = NULL
+
+        //去重
+        tmpData3 = select * from tmpData3 where isDuplicated([Market,TradeTime,MDStreamID,SecurityID,SecurityIDSource,TradingPhaseCode,PreCloPrice,NumTrades,TotalVolumeTrade,TotalValueTrade,LastPrice,OpenPrice,HighPrice,LowPrice,DifPrice1,DifPrice2,PE1,PE2,PreCloseIOPV,IOPV,TotalBidQty,WeightedAvgBidPx,TotalOfferQty,WeightedAvgOfferPx,UpLimitPx,DownLimitPx,OpenInt,OptPremiumRatio,ETFBuyNumber,ETFBuyAmount,ETFBuyMoney,ETFSellNumber,ETFSellAmount,ETFSellMoney,YieldToMatu,WithdrawBuyNumber,WithdrawBuyAmount,WithdrawBuyMoney,WithdrawSellNumber,WithdrawSellAmount,WithdrawSellMoney,TotalBidNumber,TotalOfferNumber,MaxBidDur,MaxSellDur,BidNum,SellNum,LocalTime,SeqNo],FIRST) = false
+
+        //数据入库
+        if(size(tmpData3)<1)
+        {
+            continue
+        }
+
+        tmpData3.replaceColumn!(`Market,symbol(tmpData3.Market))
+        tmpData3=unionAll([snapshotTBsch,tmpData3],false,byColName = true)
+
+        securityInfo = sql(sqlColAlias(<count(*)>, `cnt), tmpData3, groupBy = sqlCol(parCol), groupFlag = 1).eval()
+        securityCount = size(securityInfo)
+
+        //数据入库
+        n = pt.tableInsert(tmpData3)
+        s += n
+        msg = stringFormat("%W%W 在标的的哈希值为 %W 的数据已入库，共: %W 条数据 ", msgInfo, dataType, string(hash), string(n))
+        writeRunLog(msg, infoTb)
+    }
+
+    msg = msgInfo + "成功导入" + dateFile + " : " + dataType + " 共 " + s + " 条数据."
+    writeRunLog(msg, infoTb)
+
+    tmpData1 = NULL
+    tmpData2 = NULL
+    tmpData3 = NULL
+}
+
+//导入股票快照的数据
+def loadSzSnapshotStock(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    loadSnapshotTemplate("szStock", filePath, loadDate, dbname, tableName, infoTb, totalFilesMap, dataRange)
+}
+
+def loadShSnapshotStock(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    loadSnapshotTemplate("shStock", filePath, loadDate, dbname, tableName, infoTb, totalFilesMap, dataRange)
+}
+
+/*
+ * @FunctionName: loadTLSnapshotStock
+ * @Brief: Import DataYes data using loadTLSnapshotStock; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLSnapshot
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLSnapshotStock("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLSnapshotStock(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `szSnapshotStock`shSnapshotStock`szBestsell50Stock`szBestbuy50Stock`shBestsellbuy50Stock
+        loadFuncs = [loadSzSnapshotStock, loadShSnapshotStock]
+    }else if (exchange == "sz"){
+        dataTypes = `szSnapshotStock`szBestsell50Stock`szBestbuy50Stock`
+        loadFuncs = [loadSzSnapshotStock]
+    }else if (exchange == "sh"){
+        dataTypes = `shSnapshotStock`shBestsellbuy50Stock
+        loadFuncs = [loadShSnapshotStock]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+// loadTLSnapshotStock("admin", "123456", 2023.02.01, 2023.02.01, "dfs://level2_tl", "snapshot","/hdd/hdd3/customer/tlData", "batch", "all")
+
+
+//导入债券数据快照流程
+
+def loadSzSnapshotBond(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    loadSnapshotTemplate(`szBond, filePath, loadDate, dbname, tableName, infoTb, totalFilesMap, dataRange)
+}
+
+
+def loadShSnapshotBond(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    loadSnapshotTemplate(`shBond, filePath, loadDate, dbname, tableName, infoTb, totalFilesMap, dataRange)
+}
+
+/*
+ * @FunctionName: loadTLSnapshotBond
+ * @Brief: Import DataYes data using loadTLSnapshotBond; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLSnapshot
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLSnapshotBond("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLSnapshotBond(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `szSnapshotBond`shSnapshotBond`szBestsellbuyBond`shBestsellbuyBond
+        loadFuncs = [loadSzSnapshotBond, loadShSnapshotBond]
+    }else if (exchange == "sz"){
+        dataTypes = `szSnapshotBond`szBestsellbuyBond
+        loadFuncs = [loadSzSnapshotBond]
+    }else if (exchange == "sh"){
+        dataTypes = `shSnapshotBond`shBestsellbuyBond
+        loadFuncs = [loadShSnapshotBond]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+//loadTLSnapshotBond("admin", "123456", 2023.02.01, 2023.02.01, "dfs://level2_tlBond", "snapshot","/hdd/hdd3/customer/tlData", "batch", "all")
+
+//导入可转债快照流程
+/*
+// 上交所债券中含有 110 111 113 118 是可转债
+// 深交所股票中含有 123 124 127 128 是可转债
+*/
+/*
+ * @FunctionName: loadTLSnapshotCbond
+ * @Brief: Import DataYes data using loadTLSnapshotCbond; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Param: exchange: Exchange selector. Default: "all". Stock and bond APIs accept "sh" or "sz"; futures and options APIs use their supported exchange codes.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLSnapshot
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLSnapshotCbond("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLSnapshotCbond(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, exchange = "all"){
+    if(exchange == "all"){
+        dataTypes = `szSnapshotStock`szBestsell50Stock`szBestbuy50Stock`shSnapshotBond`shBestsellbuyBond
+        loadFuncs = [loadSzSnapshotStock{dataRange = "cb"}, loadShSnapshotBond{dataRange = "cb"}]
+    }else if (exchange == "sz"){
+        dataTypes = `szSnapshotStock`szBestsell50Stock`szBestbuy50Stock`
+        loadFuncs = [loadSzSnapshotStock{dataRange = "cb"}]
+    }else if (exchange == "sh"){
+        dataTypes = `shSnapshotBond`shBestsellbuyBond
+        loadFuncs = [loadShSnapshotBond{dataRange = "cb"}]
+    }else {
+        throw "exchange should be : all or sz or sh"
+    }
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+//loadTLSnapshotCbond("admin", "123456", 2023.02.01, 2023.02.01, "dfs://level2_tlBond", "snapshot","/hdd/hdd3/customer/tlData", "batch", "all")

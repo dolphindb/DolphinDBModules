@@ -1,0 +1,991 @@
+module ImportTLData::createTable
+
+/*
+ * @Brief: Database and table definitions for DataYes historical market data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+//建库建表的语句，第一次使用，后续不需要使用
+def createETF(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)) {
+        db = database(dbName, VALUE, 2023.12M..2024.12M , , "TSDB")
+    }
+    else {
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(TIMESTAMP, 0) as TradeTime,
+        array(SYMBOL, 0) as SecurityID,
+        array(INT, 0) as ETFBuyNumber,
+        array(DOUBLE, 0) as ETFBuyAmount,
+        array(INT, 0) as ETFSellNumber,
+        array(DOUBLE, 0) as ETFSellAmount,
+        array(TIME, 0) as LocalTime,
+        array(INT, 0) as SeqNo,
+        array(SYMBOL, 0) as Market
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`Market`SecurityID`TradeTime,
+        keepDuplicates=ALL,
+        sortKeyMappingFunction=[, hashBucket{, 500}])
+}
+
+def createOrder(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)) {
+        db1 = database(, VALUE, 2020.01.01..2021.01.01)
+        db2 = database(, HASH, [SYMBOL, 25])
+        db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    else {
+        db = database(dbName)
+    }
+    //修改：末尾添加了TradedQty列，类型为DOUBLE
+    schemaTable = table(
+        array(INT, 0) as ChannelNo,
+        array(LONG, 0) as ApplSeqNum,
+        array(INT, 0) as MDStreamID,
+        array(SYMBOL, 0) as SecurityID,
+        array(INT, 0) as SecurityIDSource,
+        array(DOUBLE, 0) as Price,
+        array(INT, 0) as OrderQty,
+        array(SYMBOL, 0) as Side,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(SYMBOL, 0) as OrderType,
+        array(INT, 0) as OrderIndex,
+        array(TIME, 0) as LocalTime,
+        array(LONG, 0) as SeqNo,
+        array(SYMBOL, 0) as Market,
+        array(INT, 0) as DataStatus,
+        array(LONG, 0) as BizIndex,
+        array(DOUBLE, 0) as TradedQty
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime`SecurityID,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`Market`SecurityID`TradeTime,
+        keepDuplicates=ALL)
+}
+
+def createSnapshot(dbName, tableName, userName, password){
+    login(userName, password)
+    if (existsDatabase(dbName)){
+        db = database(dbName)
+    }
+    else {
+        db1 = database(, VALUE, 2023.02.01..2023.02.02)
+        db2 = database(, HASH, [SYMBOL, 25])
+        db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    schemaTable = table(
+        array(SYMBOL, 0) as Market,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(INT, 0) as MDStreamID,
+        array(SYMBOL, 0) as SecurityID,
+        array(INT, 0) as NumImageStatus,
+        array(INT, 0) as SecurityIDSource,
+        array(SYMBOL, 0) as TradingPhaseCode,
+        array(DOUBLE, 0) as PreCloPrice,
+        array(INT, 0) as NumTrades,
+        array(LONG, 0) as TotalVolumeTrade,
+        array(DOUBLE, 0) as TotalValueTrade,
+        array(DOUBLE, 0) as LastPrice,
+        array(DOUBLE, 0) as OpenPrice,
+        array(DOUBLE, 0) as HighPrice,
+        array(DOUBLE, 0) as LowPrice,
+        array(DOUBLE, 0) as ClosePrice,
+        array(DOUBLE, 0) as DifPrice1,
+        array(DOUBLE, 0) as DifPrice2,
+        array(DOUBLE, 0) as PE1,
+        array(DOUBLE, 0) as PE2,
+        array(DOUBLE, 0) as PreCloseIOPV,
+        array(DOUBLE, 0) as IOPV,
+        array(LONG, 0) as TotalBidQty,
+        array(DOUBLE, 0) as WeightedAvgBidPx,
+        array(LONG, 0) as TotalOfferQty,
+        array(DOUBLE, 0) as WeightedAvgOfferPx,
+        array(DOUBLE, 0) as UpLimitPx,
+        array(DOUBLE, 0) as DownLimitPx,
+        array(LONG, 0) as OpenInt,
+        array(DOUBLE, 0) as OptPremiumRatio,
+        array(DOUBLE[], 0) as OfferPrice,
+        array(DOUBLE[], 0) as BidPrice,
+        array(LONG[], 0) as OfferOrderQty,
+        array(LONG[], 0) as BidOrderQty,
+        array(LONG[], 0) as BidNumOrders,
+        array(LONG[], 0) as OfferNumOrders,
+        array(INT, 0) as ETFBuyNumber,
+        array(LONG, 0) as ETFBuyAmount,
+        array(DOUBLE, 0) as ETFBuyMoney,
+        array(INT, 0) as ETFSellNumber,
+        array(LONG, 0) as ETFSellAmount,
+        array(DOUBLE, 0) as ETFSellMoney,
+        array(DOUBLE, 0) as YieldToMatu,
+        array(INT, 0) as WithdrawBuyNumber,
+        array(LONG, 0) as WithdrawBuyAmount,
+        array(DOUBLE, 0) as WithdrawBuyMoney,
+        array(INT, 0) as WithdrawSellNumber,
+        array(LONG, 0) as WithdrawSellAmount,
+        array(DOUBLE, 0) as WithdrawSellMoney,
+        array(INT, 0) as TotalBidNumber,
+        array(INT, 0) as TotalOfferNumber,
+        array(INT, 0) as MaxBidDur,
+        array(INT, 0) as MaxSellDur,
+        array(INT, 0) as BidNum,
+        array(INT, 0) as SellNum,
+        array(TIME, 0) as LocalTime,
+        array(INT, 0) as SeqNo,
+        array(LONG[], 0) as OfferOrders,
+        array(LONG[], 0) as BidOrders
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime`SecurityID,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`Market`SecurityID`TradeTime,
+        keepDuplicates=ALL)
+}
+
+def createTrade(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db1 = database(, VALUE, 2020.01.01..2021.01.01)
+        db2 = database(, HASH, [SYMBOL, 25])
+        db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    else {
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(INT, 0) as ChannelNo,
+        array(LONG, 0) as ApplSeqNum,
+        array(INT, 0) as MDStreamID,
+        array(INT, 0) as BidApplSeqNum,
+        array(INT, 0) as OfferApplSeqNum,
+        array(SYMBOL, 0) as SecurityID,
+        array(INT, 0) as SecurityIDSource,
+        array(DOUBLE, 0) as TradePrice,
+        array(LONG, 0) as TradeQty,
+        array(INT, 0) as ExecType,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(TIME, 0) as LocalTime,
+        array(INT, 0) as SeqNo,
+        array(SYMBOL, 0) as TradeBSFlag,
+        array(SYMBOL, 0) as Market,
+        array(INT, 0) as DataStatus,
+        array(INT, 0) as TradeIndex,
+        array(DOUBLE, 0) as TradeMoney,
+        array(LONG, 0) as BizIndex
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime`SecurityID,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`Market`SecurityID`TradeTime,
+        keepDuplicates=ALL)
+}
+
+/*  -------------  创建指数及盘后数据库表 ------------------------ */
+def createIndex(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db = database(dbName, VALUE, 2020.01.01..2021.01.01, , "TSDB")
+    }
+    else {
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(SYMBOL, 0) as Market,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(INT, 0) as DataStatus,
+        array(INT, 0) as MDStreamID,
+        array(INT, 0) as SecurityIDSource,
+        array(SYMBOL, 0) as TradingPhaseCode,
+        array(SYMBOL, 0) as SecurityID,
+        array(DOUBLE, 0) as PreCloseIndex,
+        array(DOUBLE, 0) as OpenIndex,
+        array(DOUBLE, 0) as HighIndex,
+        array(DOUBLE, 0) as LowIndex,
+        array(DOUBLE, 0) as LastIndex,
+        array(DOUBLE, 0) as CloseIndex,
+        array(LONG, 0) as TradeVolume,
+        array(LONG, 0) as Turnover,
+        array(TIME, 0) as LocalTime,
+        array(INT, 0) as SeqNo
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`Market`SecurityID`TradeTime,
+        keepDuplicates=ALL)
+}
+
+def createAfterTrade(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db = database(dbName, VALUE, 2020.01.01..2021.01.01,,"TSDB")
+    }
+    else{
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(SYMBOL, 0) as Market,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(INT, 0) as MDStreamID,
+        array(INT, 0) as SecurityIDSource,
+        array(SYMBOL, 0) as TradingPhaseCode,
+        array(SYMBOL, 0) as SecurityID,
+        array(DOUBLE, 0) as PreCloPrice,
+        array(LONG, 0) as NumTrades,
+        array(LONG, 0) as TotalVolumeTrade,
+        array(DOUBLE, 0) as TotalValueTrade,
+        array(DOUBLE[], 0) as AskPrices,
+        array(LONG[], 0) as AskVolumes,
+        array(DOUBLE[], 0) as BidPrices,
+        array(LONG[], 0) as BidVolumes,
+        array(LONG, 0) as Bid1_NumOrders,
+        array(LONG, 0) as Bid1_OrderQty,
+        array(STRING, 0) as Bid1_Orders50,
+        array(DOUBLE, 0) as ClosePx,
+        array(INT, 0) as ImageStatus,
+        array(SYMBOL, 0) as InstrumentStatus,
+        array(LONG, 0) as Offer1_NumOrders,
+        array(LONG, 0) as Offer1_OrderQty,
+        array(STRING, 0) as Offer1_Orders50,
+        array(LONG, 0) as TotalBidQty,
+        array(LONG, 0) as TotalOfferQty,
+        array(DOUBLE, 0) as WithdrawBuyAmount,
+        array(LONG, 0) as WithdrawBuyNumber,
+        array(DOUBLE, 0) as WithdrawSellAmount,
+        array(LONG, 0) as WithdrawSellNumber,
+        array(TIME, 0) as LocalTime,
+        array(INT, 0) as SeqNo
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`Market`SecurityID`TradeTime,
+        keepDuplicates=ALL,
+        sortKeyMappingFunction=[, hashBucket{, 500}])
+}
+
+def create6300(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db = database(dbName, VALUE, 2020.01.01..2021.01.01,,"TSDB")
+    }
+    else {
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(TIMESTAMP, 0) as TradeTime,
+        array(INT, 0) as MDStreamID,
+        array(SYMBOL, 0) as SecurityID,
+        array(INT, 0) as SecurityIDSource,
+        array(SYMBOL, 0) as TradingPhaseCode,
+        array(DOUBLE, 0) as PreCloPrice,
+        array(LONG, 0) as TurnNum,
+        array(LONG, 0) as Volume,
+        array(DOUBLE, 0) as Turnover,
+        array(LONG, 0) as StockNum,
+        array(TIME, 0) as LocalTime,
+        array(INT, 0) as SeqNo,
+        array(SYMBOL, 0) as Market
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`Market`SecurityID`TradeTime,
+        keepDuplicates=ALL,
+        sortKeyMappingFunction=[, hashBucket{, 500}])
+}
+
+/* ---------------  创建equity表 --------------------------------- */
+def createEquityMf(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db1 = database(, VALUE, 2020.01.01..2021.01.01)
+        db2 = database(, HASH, [SYMBOL, 25])
+        db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    else{
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(DATE, 0) as tradeTime,
+        array(SECOND, 0) as dataTime,
+        array(SYMBOL, 0) as ticker,
+        array(SYMBOL, 0) as exchangeCD,
+        array(DOUBLE, 0) as inflowS,
+        array(DOUBLE, 0) as inflowM,
+        array(DOUBLE, 0) as inflowL,
+        array(DOUBLE, 0) as inflowXL,
+        array(DOUBLE, 0) as outflowS,
+        array(DOUBLE, 0) as outflowM,
+        array(DOUBLE, 0) as outflowL,
+        array(DOUBLE, 0) as outflowXL,
+        array(DOUBLE, 0) as netflowS,
+        array(DOUBLE, 0) as netflowSpct,
+        array(DOUBLE, 0) as netflowM,
+        array(DOUBLE, 0) as netflowMpct,
+        array(DOUBLE, 0) as netflowL,
+        array(DOUBLE, 0) as netflowLpct,
+        array(DOUBLE, 0) as netflowXL,
+        array(DOUBLE, 0) as netflowXLpct,
+        array(DOUBLE, 0) as netflowT,
+        array(DOUBLE, 0) as netflowTpct,
+        array(INT, 0) as buyVolumeS,
+        array(INT, 0) as buyVolumeM,
+        array(INT, 0) as buyVolumeL,
+        array(INT, 0) as buyVolumeXL,
+        array(INT, 0) as sellVolumeS,
+        array(INT, 0) as sellVolumeM,
+        array(INT, 0) as sellVolumeL,
+        array(INT, 0) as sellVolumeXL,
+        array(INT, 0) as buyOrderS,
+        array(INT, 0) as buyOrderM,
+        array(INT, 0) as buyOrderL,
+        array(INT, 0) as buyOrderXL,
+        array(INT, 0) as sellOrderS,
+        array(INT, 0) as sellOrderM,
+        array(INT, 0) as sellOrderL,
+        array(INT, 0) as sellOrderXL
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`tradeTime`ticker,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`ticker`dataTime,
+        keepDuplicates=ALL)
+}
+
+def createEquity1_5Min(dbName, tableName, userName, password){
+    login(userName, password)
+    schemaTable = table(
+        array(DATETIME, 0) as tradeTime,
+        array(SYMBOL, 0) as ticker,
+        array(SYMBOL, 0) as exchangecd,
+        array(STRING, 0) as shortnm,
+        array(INT, 0) as secoffset,
+        array(DOUBLE, 0) as closeprice,
+        array(DOUBLE, 0) as openprice,
+        array(DOUBLE, 0) as highprice,
+        array(DOUBLE, 0) as lowprice,
+        array(LONG, 0) as volume,
+        array(DOUBLE, 0) as value,
+        array(DOUBLE, 0) as vwap
+    )
+
+    if (!existsDatabase(dbName)){
+        if (dbName.regexFind("Bond") != -1){
+            // 按日分区
+            db = database(dbName, VALUE, 2020.01.01..2020.01.02,,"TSDB")
+        }else if (dbName.regexFind("Equity") != -1){
+            // 按 10 天分区
+            db = database(dbName, RANGE, 1950.01.01 + (1..5000) * 10,,"TSDB")
+        }else if (dbName.regexFind("Idx") != -1){
+            // 按 4 个月分区
+            db = database(dbName, RANGE, 1950.01M + (1..500) * 4,,"TSDB")
+        }else {
+            throw "dbName should contain Bond、Equity or Idx"
+        }
+
+    } else{
+        db = database(dbName)
+    }
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`tradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`ticker`tradeTime,
+        keepDuplicates=ALL,
+        sortKeyMappingFunction=[hashBucket{,500}])
+}
+
+def createEquity15_60Min(dbName, tableName, userName, password){
+    login(userName, password)
+    schemaTable = table(
+        array(DATETIME, 0) as tradeTime,
+        array(SYMBOL, 0) as ticker,
+        array(SYMBOL, 0) as exchangecd,
+        array(STRING, 0) as shortnm,
+        array(INT, 0) as secoffset,
+        array(DOUBLE, 0) as closeprice,
+        array(DOUBLE, 0) as openprice,
+        array(DOUBLE, 0) as highprice,
+        array(DOUBLE, 0) as lowprice,
+        array(LONG, 0) as volume,
+        array(DOUBLE, 0) as value,
+        array(DOUBLE, 0) as vwap
+    )
+    if(!existsDatabase(dbName)){
+        if (dbName.regexFind("Bond") != -1){
+            // 按月分区
+            db = database(dbName, VALUE, 2020.01M..2020.02M,,"TSDB")
+        }else if (dbName.regexFind("Equity") != -1){
+            // 按 半年 分区
+            db = database(dbName, RANGE, 1950.01M + (1..300) * 6,,"TSDB")
+        }else if (dbName.regexFind("Idx") != -1){
+            // 按 5 年 分区
+            db = database(dbName, RANGE, 1950.01M + (1..30) * (12 * 5),,"TSDB")
+        }else {
+            throw "dbName should contain Bond、Equity or Idx"
+        }
+    } else{
+        db = database(dbName)
+    }
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`tradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`ticker`tradeTime,
+        keepDuplicates=ALL,
+        sortKeyMappingFunction=[hashBucket{,500}])
+}
+
+/*------------------  创建期权和期货表 -----------------------------------------*/
+/* 期权与期货数据结构相同，主要是不同交易所的不同种类数据的结构不同,将它们整合成相同数据结构，每个交易所缺失的字段补齐 */
+// 1. tick 数据
+def createFutOptTickTable(dbName, tableName, userName, password){
+    login(userName, password)
+    if(!existsDatabase(dbName))
+    {
+        db1 = database(, VALUE, [2023.01.01])
+        db2 = database(, HASH, [SYMBOL,20])
+        db = database(dbName, COMPO, [db1,db2], ,"TSDB")
+    }
+    else
+    {
+        db = database(dbName)
+    }
+    script = '
+	create table ' +  '"' + dbName + '"' + '.' + '"' + tableName + '"' + '(
+		SortCo SYMBOL [comment = "交易所类型"],
+		InstruID SYMBOL [comment = "合约代码"],
+		TradDay DATE [comment = "结算日"],
+		ActionDay DATE [comment = "交易日"],
+		UpdateTime TIME [comment = "交易时间"],
+		LastPrice DOUBLE [comment = "最新价"],
+		PreSetPrice DOUBLE [comment = "昨结算"],
+		PreCloPrice DOUBLE [comment = "昨收盘"],
+		PreOpenInt INT [comment = "昨持仓量"],
+		OpenIntChg INT [comment = "持仓量变化"],
+		OpenPrice DOUBLE [comment = "今开盘"],
+		HighPrice DOUBLE [comment = "最高价"],
+		LowPrice DOUBLE [comment = "最低价"],
+		Volume INT [comment = "成交量"],
+		LastVolume INT [comment = "最新成交量"],
+		Turnover DOUBLE [comment = "成交金额"],
+		OpenInt INT [comment = "持仓量"],
+		ClosePrice DOUBLE [comment = "今收盘"],
+		SetPrice DOUBLE [comment = "今结算"],
+		ULimitPrice DOUBLE [comment = "涨停板价"],
+		LLimitPrice DOUBLE [comment = "跌停板价"],
+		PreDelta DOUBLE [comment = "昨虚实度"],
+		CurrDelta DOUBLE [comment = "今虚实度"],
+		AveragePrice DOUBLE [comment = "均价"],
+		BuyVolume INT [comment = "委买总量"],
+		SellVolume INT [comment = "委卖总量"],
+		AvgBuyPrice DOUBLE [comment = "委买均价"],
+		AvgSellPrice DOUBLE [comment = "委卖均价"],
+		DerBuyVolume INT [comment = "派生买量(仅在一档派生)"],
+		DerSellVolume INT [comment = "派生卖量(仅在一档派生)"],
+		LifeHighPrice DOUBLE [comment = "历史最高成交价"],
+		LifeLowPrice DOUBLE [comment = "历史最低成交价"],
+		BidPrice DOUBLE[] [comment = "买一价到买五价"],
+		BidVolume INT[] [comment = "买一量到买五量"],
+		BidNum INT[]  [comment = "申买笔数一到五"],
+		DerBidVolume INT[]  [comment = "申买推导量一到五"],
+		AskPrice DOUBLE[] [comment = "卖一价到卖五价"],
+		AskVolume INT[] [comment = "卖一量到卖五量"],
+		AskNum INT[]  [comment = "申卖笔数一到五"],
+		DerAskVolume INT[]  [comment = "申卖推导量一到五"]
+
+	)
+	partitioned by TradDay,InstruID
+	sortColumns = `InstruID`UpdateTime,
+	keepDuplicates=ALL
+	'
+    runScript(script)
+}
+
+// 2. futcmb 数据
+def createFutcmbTable(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db = database(dbName, VALUE, [2023.01.01],,"TSDB")
+    } else {
+        db = database(dbName)
+    }
+    script = '
+	create table ' +  '"' + dbName + '"' + '.' + '"' + tableName + '"' + '(
+		SortCo SYMBOL [comment = "交易所类型"]
+		ActionDay DATE [comment = "交易日"]
+		TradDay DATE [comment = "结算日"]
+		UpdateTime TIME [comment = "交易时间"]
+		Cmbtyp INT [comment = "组合合约类型"]
+		CmbtypeId SYMBOL [comment = "组合合约ID"]
+		CmbtypeName SYMBOL [comment = "组合合约名称"]
+		FirstInstruID SYMBOL [comment = "第一腿合约ID"]
+		SecondInstruID SYMBOL [comment = "第二腿合约ID"]
+		ULimitPrice DOUBLE [comment = "涨停板价"]
+		LLimitPrice DOUBLE [comment = "跌停板价"]
+		LastPrice DOUBLE [comment = "最新价"]
+		LastTradeVolume INT [comment = "最新成交量"]
+		LowPrice DOUBLE [comment = "最低价"]
+		HighPrice DOUBLE [comment = "最高价"]
+		LifeLowPrice DOUBLE [comment = "历史最低价"]
+		LifeHighPrice DOUBLE [comment = "历史最高价"]
+		BuyVolume INT [comment = "买入总量"]
+		SellVolume INT [comment = "卖出总量"]
+		AvgBuyPrice DOUBLE [comment = "平均买入价"]
+		AvgSellPrice DOUBLE [comment = "平均卖出价"]
+		DerBuyVolume INT [comment = "派生买入量"]
+		DerSellVolume INT [comment = "派生卖出量"]
+		BiPrice DOUBLE[] [comment = "申买价一档到五档"]
+		BidVolume INT[] [comment = "申买量一档到五档"]
+		BidNum INT[] [comment = "申买笔数一档到五档"]
+		AskPrice DOUBLE[] [comment = "申卖价一档到五档组"]
+		AskVolume INT[] [comment = "申卖量一档到五档"]
+		AskNum INT[] [comment = "申卖笔数一档到五档"]
+	)
+	partitioned by TradDay,
+	sortColumns = `CmbtypeId`UpdateTime,
+	keepDuplicates=ALL,
+	sortKeyMappingFunction = [hashBucket{,500}]
+	'
+    runScript(script)
+}
+
+// 最优价十笔委托(orderq)
+def createFutOptOrderqTable(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db = database(dbName, VALUE, [2023.01.01], , "TSDB")
+    } else {
+        db = database(dbName)
+    }
+    script = '
+	create table ' +  '"' + dbName + '"' + '.' + '"' + tableName + '"' + '(
+		SortCo SYMBOL [comment = "交易所类型"]
+		ActionDay DATE [comment = "交易日"]
+		TradDay DATE [comment = "结算日"]
+		UpdateTime TIME [comment = "交易时间"]
+		InstruID SYMBOL [comment = "合约代码"]
+		BidPrice DOUBLE [comment = "买最优价格, 基本定单中的买方向的最优价格"]
+		BidOrderQty INT[] [comment = "委买量一档到10档"]
+		AskPrice DOUBLE [comment = "卖最优价格, 基本定单中的卖方向的最优价格"]
+		AskOrderQty INT[] [comment = "委卖量一档到10档"]
+	)
+	partitioned by TradDay,
+	sortColumns = `InstruID`UpdateTime,
+	keepDuplicates=ALL,
+	sortKeyMappingFunction = [hashBucket{,500}]
+	'
+    runScript(script)
+}
+
+// 成交量统计(tqs)
+def createFutOptTqsTable(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db = database(dbName, VALUE, [2023.01.01],,"TSDB")
+    }else {
+        db = database(dbName)
+    }
+    script = '
+	create table ' +  '"' + dbName + '"' + '.' + '"' + tableName + '"' + '(
+		SortCo SYMBOL [comment = "交易所类型"]
+		ActionDay DATE [comment = "交易日"]
+		TradDay DATE [comment = "结算日"]
+		UpdateTime TIME [comment = "交易时间"]
+		InstruID SYMBOL [comment = "合约代码"]
+		Price DOUBLE[] [comment = "价格一档到五档"]
+		BuyOpenVol INT[] [comment = "买开数量一档到五档"]
+		BuyClsVol INT[] [comment = "买平数量一档到五档"]
+		SellOpenVol INT[] [comment = "卖开数量一档到五档"]
+		SellClsVol INT[] [comment = "卖平数量一档到五档"]
+	)
+	partitioned by TradDay,
+	sortColumns = `InstruID`UpdateTime,
+	keepDuplicates=ALL,
+	sortKeyMappingFunction = [hashBucket{,500}]
+	'
+    runScript(script)
+}
+
+
+// 期货分钟线数据
+def createFuture1_5Min(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        // 按月
+        db = database(dbName, VALUE, 1980.01M + 1..10,,"TSDB")
+    }else {
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(DATE, 0) as CLEARINGDAY,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(SYMBOL, 0) as CONTRACTID,
+        array(SYMBOL, 0) as MARKET,
+        array(LONG, 0) as Offset,
+        array(MINUTE, 0) as bartime,
+        array(DOUBLE, 0) as closeprice,
+        array(DOUBLE, 0) as openprice,
+        array(DOUBLE, 0) as highprice,
+        array(DOUBLE, 0) as lowprice,
+        array(LONG, 0) as volume,
+        array(DOUBLE, 0) as value,
+        array(DOUBLE, 0) as vwap,
+        array(LONG, 0) as OPENINTS
+    )
+
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`CONTRACTID`TradeTime`bartime,
+        keepDuplicates=ALL,
+        sortKeyMappingFunction = [hashBucket{, 25}, ])
+}
+
+def createFuture15_60Min(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        // 按年
+        db = database(dbName, RANGE, 1980.01M + (1..200) * 12,,"TSDB")
+    }else {
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(DATE, 0) as CLEARINGDAY,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(SYMBOL, 0) as CONTRACTID,
+        array(SYMBOL, 0) as MARKET,
+        array(LONG, 0) as Offset,
+        array(MINUTE, 0) as bartime,
+        array(DOUBLE, 0) as closeprice,
+        array(DOUBLE, 0) as openprice,
+        array(DOUBLE, 0) as highprice,
+        array(DOUBLE, 0) as lowprice,
+        array(LONG, 0) as volume,
+        array(DOUBLE, 0) as value,
+        array(DOUBLE, 0) as vwap,
+        array(LONG, 0) as OPENINTS
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`CONTRACTID`TradeTime`bartime,
+        keepDuplicates=ALL,
+        sortKeyMappingFunction = [hashBucket{, 25}, hashBucket{, 25}])
+}
+
+// 期货L1数据
+def createFutureL1(dbName, tableName, userName, password){
+    login(userName, password)
+    if (!existsDatabase(dbName)){
+        db = database(dbName, VALUE, 2020.01.01..2020.01.02,,"TSDB")
+    }else {
+        db = database(dbName)
+    }
+    schemaTable = table(
+        array(TIMESTAMP, 0) as TradeTime,
+        array(SECOND, 0) as TTIME,
+        array(INT, 0) as UPDATEMILLISEC,
+        array(SYMBOL, 0) as CONTRACTID,
+        array(SYMBOL, 0) as ExchangeInstID,
+        array(SYMBOL, 0) as CONTRACTNAME,
+        array(DOUBLE, 0) as LASTPX,
+        array(DOUBLE, 0) as HIGHPX,
+        array(DOUBLE, 0) as LOWPX,
+        array(INT, 0) as CQ,
+        array(DOUBLE, 0) as CM,
+        array(SYMBOL, 0) as OC,
+        array(INT, 0) as TQ,
+        array(DOUBLE, 0) as TM,
+        array(INT, 0) as LASTQTY,
+        array(INT, 0) as INITOPENINTS,
+        array(INT, 0) as OPENINTS,
+        array(INT, 0) as INTSCHG,
+        array(DOUBLE, 0) as RISELIMIT,
+        array(DOUBLE, 0) as FALLLIMIT,
+        array(DOUBLE, 0) as PRESETTLE,
+        array(DOUBLE, 0) as PRECLOSE,
+        array(DOUBLE[], 0) as BuyPrice,
+        array(INT[], 0) as BuyVol,
+        array(DOUBLE[], 0) as SellPrice,
+        array(INT[], 0) as SellVol,
+        array(DOUBLE, 0) as OPENPX,
+        array(DOUBLE, 0) as CLOSEPX,
+        array(DOUBLE, 0) as SETTLEMENTPX,
+        array(DOUBLE, 0) as LIFELOW,
+        array(DOUBLE, 0) as LIFEHIGH,
+        array(DOUBLE, 0) as AVGPX,
+        array(INT, 0) as BIDIMPLYQTY,
+        array(INT, 0) as ASKIMPLYQTY,
+        array(DOUBLE, 0) as BSRATIO,
+        array(SYMBOL, 0) as SIDE,
+        array(SYMBOL, 0) as MFLXID,
+        array(SYMBOL, 0) as MFLXNAME,
+        array(DOUBLE, 0) as PREDELTA,
+        array(DOUBLE, 0) as CURRDELTA,
+        array(TIME, 0) as LOCALTM,
+        array(SYMBOL, 0) as MARKET,
+        array(DOUBLE, 0) as CHG,
+        array(DOUBLE, 0) as CHGPCT,
+        array(SYMBOL, 0) as VARIETIES,
+        array(SYMBOL, 0) as SETTLEGROUPID,
+        array(INT, 0) as SETTLEID,
+        array(LONG, 0) as UNIX,
+        array(DATE, 0) as CLEARINGDAY,
+        array(SYMBOL, 0) as MFLAG,
+        array(SYMBOL, 0) as SOURCE,
+        array(SYMBOL, 0) as CONTRACTCODE,
+        array(INT, 0) as Offset,
+        array(SYMBOL, 0) as TFLAG)
+
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime,
+        compressMethods={TradeTime:"delta"},
+        sortColumns=`CONTRACTID`TradeTime,
+        keepDuplicates=ALL)
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------
+//指数期权tick行情
+def createIndexOptionTick(dbName, tableName, userName, password){
+    login(userName, password)
+    if (existsDatabase(dbName)){
+        db = database(dbName)
+    }
+    //分区方案
+    else {
+        db1 = database(, VALUE, 2024.01.01..2025.12.01)
+        db2 = database(, HASH, [SYMBOL, 25])
+        db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    //字段名和类型
+    schemaTable = table(
+        array(SYMBOL, 0) as instrumentID,
+        array(SYMBOL, 0) as market,
+        array(TIMESTAMP, 0) as TradeTime,
+        array(DOUBLE, 0) as lastPrice,
+        array(DOUBLE, 0) as openPrice,
+        array(DOUBLE, 0) as highPrice,
+        array(DOUBLE, 0) as lowPrice,
+        array(INT, 0) as volume,
+        array(DOUBLE, 0) as value,
+        array(INT, 0) as openInt,
+        array(DOUBLE, 0) as preSettlePrice,
+        array(DOUBLE, 0) as preClosePrice,
+        array(INT, 0) as preOpenInt,
+        array(DOUBLE, 0) as closePrice,
+        array(DOUBLE, 0) as settlePrice,
+        array(DOUBLE, 0) as upperLimit,
+        array(DOUBLE, 0) as lowerLimit,
+        array(DOUBLE, 0) as preDelta,
+        array(DOUBLE, 0) as currDelta,
+        array(DOUBLE[], 0) as BidPrice,
+        array(INT[], 0) as BidVolume,
+        array(DOUBLE[], 0) as AskPrice,
+        array(INT[], 0) as AskVolume
+    )
+    db.createPartitionedTable(
+        table=schemaTable,
+        tableName=tableName,
+        partitionColumns=`TradeTime`instrumentID,
+        sortColumns=`market`instrumentID`TradeTime,
+        keepDuplicates=ALL)
+}
+
+//期货期权tick行情
+def createFutOptionTick(dbName, tableName, userName, password){
+    login(userName, password)
+    if (existsDatabase(dbName)){
+        db = database(dbName)
+    }
+    //分区方案
+    else {
+        db1 = database(, VALUE, 2024.01.01..2025.12.01)
+        db2 = database(, HASH, [SYMBOL, 25])
+        db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    //字段名和类型
+    schemaTable = table(
+            array(SYMBOL, 0) as CONTRACTID,
+            array(TIMESTAMP, 0) as TradeTime,
+            array(DATE, 0) as CLEARINGDAY,
+            array(SYMBOL, 0) as MARKET,
+            array(DOUBLE, 0) as LASTPX,
+            array(DOUBLE, 0) as PRESETTLE,
+            array(DOUBLE, 0) as PRECLOSE,
+            array(INT, 0) as INITOPENINTS,
+            array(DOUBLE, 0) as OPENPX,
+            array(DOUBLE, 0) as HIGHPX,
+            array(DOUBLE, 0) as LOWPX,
+            array(INT, 0) as TQ,
+            array(DOUBLE, 0) as TM,
+            array(INT, 0) as OPENINTS,
+            array(DOUBLE, 0) as CLOSEPX,
+            array(DOUBLE, 0) as SETTLEMENTPX,
+            array(DOUBLE, 0) as RISELIMIT,
+            array(DOUBLE, 0) as FALLLIMIT,
+            array(DOUBLE, 0) as PREDELTA,
+            array(DOUBLE, 0) as CURRDELTA,
+            array(DOUBLE, 0) as AVGPX,
+            array(DOUBLE[], 0) as BidPrice,
+            array(INT[], 0) as BidVolume,
+            array(DOUBLE[], 0) as SPrice,
+            array(INT[], 0) as SVolume,
+            array(SYMBOL, 0) as VARIETIES,
+            array(SYMBOL, 0) as TFLAG,
+            array(SYMBOL, 0) as LOCALTM,
+            array(INT, 0) as SeqNo
+    )
+
+    db.createPartitionedTable(
+            table=schemaTable,
+            tableName=tableName,
+            partitionColumns=`TradeTime`CONTRACTID,
+            sortColumns=`MARKET`CONTRACTID`TradeTime,
+            keepDuplicates=ALL)
+}
+
+//ETF期权tick行情
+def createetfOptionTick(dbName, tableName, userName, password){
+    login(userName, password)
+    if (existsDatabase(dbName)){
+            db = database(dbName)
+    }
+    //分区方案
+    else {
+            db1 = database(, VALUE, 2024.01.01..2025.12.01)
+            db2 = database(, HASH, [SYMBOL, 25])
+            db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    //字段名和类型
+    schemaTable = table(
+            array(TIMESTAMP, 0) as TradeTime,
+            array(INT, 0) as ORIGINTIME,
+            array(INT, 0) as ORIGINTIMEMS,
+            array(SYMBOL, 0) as OPTID,
+            array(DOUBLE, 0) as PRESETTLE,
+            array(DOUBLE, 0) as SETTLEPX,
+            array(DOUBLE, 0) as OPENPX,
+            array(DOUBLE, 0) as HIGHPX,
+            array(DOUBLE, 0) as LOWPX,
+            array(DOUBLE, 0) as LASTPX,
+            array(DOUBLE, 0) as CLOSEPX,
+            array(DOUBLE, 0) as AUCTIONPX,
+            array(INT, 0) as AUCTIONQTY,
+            array(INT, 0) as OPENINTS,
+            array(INT, 0) as VOLUME,
+            array(DOUBLE, 0) as Value,
+            array(DOUBLE[], 0) as BidPrice,
+            array(INT[], 0) as BidVolume,
+            array(DOUBLE[], 0) as AskPrice,
+            array(INT[], 0) as AskVolume,
+            array(TIME, 0) as LOCALTIME,
+            array(SYMBOL, 0) as MARKET,
+            array(INT, 0) as UNIX,
+            array(SYMBOL, 0) as SOURCE,
+            array(INT, 0) as DATASTATUS,
+            array(SYMBOL, 0) as TRADINGPHASE,
+            array(INT, 0) as IMAGESTATUS,
+            array(INT, 0) as SEQNO,
+            array(DOUBLE, 0) as PRECLOSEPX,
+            array(INT, 0) as NUMTRADE
+
+    )
+    db.createPartitionedTable(
+            table=schemaTable,
+            tableName=tableName,
+            partitionColumns=`TradeTime`OPTID,
+            sortColumns=`MARKET`OPTID`TradeTime,
+            keepDuplicates=ALL)
+}
+
+// 港交所 Tick 行情
+def createHKExTick(dbName, tableName, userName, password){
+    login(userName, password)
+    if (existsDatabase(dbName)){
+            db = database(dbName)
+    }
+    //分区方案
+    else {
+            db1 = database(, VALUE, 2024.01.01..2025.12.01)
+            db2 = database(, HASH, [SYMBOL, 25])
+            db = database(dbName, COMPO, [db1, db2], , "TSDB")
+    }
+    //字段名和类型
+    schemaTable = table(
+            array(TIMESTAMP, 0) as TradeTime,
+            array(SYMBOL, 0) as SecurityId,
+            array(INT, 0) as TimeOffset,
+            array(SYMBOL, 0) as Market,
+            array(SYMBOL, 0) as CurrencyCd,
+            array(SYMBOL, 0) as Shortnm,
+            array(DOUBLE, 0) as PrevClosePrice,
+            array(DOUBLE, 0) as OpenPrice,
+            array(INT, 0) as Volume,
+            array(DOUBLE, 0) as Value,
+            array(INT, 0) as Deal,
+            array(DOUBLE, 0) as HighPrice,
+            array(DOUBLE, 0) as LowPrice,
+            array(DOUBLE, 0) as LastPrice,
+            array(DOUBLE[], 0) as BidPrice,
+            array(INT[], 0) as BidVolume,
+            array(DOUBLE[], 0) as AskPrice,
+            array(INT[], 0) as AskVolume,
+            array(INT[], 0) as BidOrderNum,
+            array(INT[], 0) as AskOrderNum,
+            array(DOUBLE, 0) as ReferencePrice,
+            array(DOUBLE, 0) as LowerPrice,
+            array(DOUBLE, 0) as UpperPrice
+    )
+
+    db.createPartitionedTable(
+            table=schemaTable,
+            tableName=tableName,
+            partitionColumns=`TradeTime`SecurityId,
+            sortColumns=`Market`SecurityId`TradeTime,
+            keepDuplicates=ALL)
+}

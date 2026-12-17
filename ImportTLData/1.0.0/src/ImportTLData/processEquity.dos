@@ -1,0 +1,49 @@
+module ImportTLData::processEquity
+
+/*
+ * @Brief: Schemas and transformations for equity, bond and index minute data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+def schemaEquityMf(){
+    name=`dataDate`dataTime`ticker`exchangeCD`inflowS`inflowM`inflowL`inflowXL`outflowS`outflowM`outflowL`outflowXL`netflowS`netflowSpct`netflowM`netflowMpct`netflowL`netflowLpct`netflowXL`netflowXLpct`netflowT`netflowTpct`buyVolumeS`buyVolumeM`buyVolumeL`buyVolumeXL`sellVolumeS`sellVolumeM`sellVolumeL`sellVolumeXL`buyOrderS`buyOrderM`buyOrderL`buyOrderXL`sellOrderS`sellOrderM`sellOrderL`sellOrderXL
+    typeString=`DATE`SECOND`SYMBOL`SYMBOL`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT`INT
+    return table(name, typeString)
+}
+
+
+
+def schemaEquityMin(){
+    name=`datadate`ticker`exchangecd`shortnm`secoffset`bartime`closeprice`openprice`highprice`lowprice`volume`value`vwap
+    typeString=`DATE`SYMBOL`SYMBOL`STRING`INT`MINUTE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`DOUBLE
+    return table(name, typeString)
+}
+
+
+def processEquityMf(loadDate,mutable tb, dataRange){
+    n1 = size(tb)
+    rename!(tb, `dataDate`TradeTime)
+    tb = select * from tb where isDuplicated([dataDate, TradeTime, ticker, exchangeCD],FIRST) = false
+    n2 = size(tb)
+    return tb,n1,n2
+}
+
+def processEquityMin(loadDate,mutable tb, dataRange){
+    n1 = size(tb)
+    tb = select concatDateTime(datadate, second(bartime)) as tradeTime, ticker, exchangecd, shortnm, secoffset, closeprice, openprice, highprice, lowprice, volume, value, vwap from tb where isDuplicated([datadate, ticker, exchangecd, shortnm, secoffset, bartime, closeprice, openprice, highprice, lowprice, volume, value, vwap],FIRST) = false
+    n2 = tb.size()
+    return tb,n1,n2
+}

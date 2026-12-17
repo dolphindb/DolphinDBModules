@@ -1,0 +1,932 @@
+module ImportTLData::setting
+
+/*
+ * @Brief: File mappings and the shared DataYes historical data import pipeline.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+use ImportTLData::createTable
+use ImportTLData::processEntrust
+use ImportTLData::processSnapshot
+use ImportTLData::processTrade
+use ImportTLData::processEquity
+use ImportTLData::processExtra
+use ImportTLData::processFutureOption
+use ImportTLData::processETFBuySell
+use ImportTLData::processExtra
+use ImportTLData::processFutureOption
+
+
+// 当数据库表不存在时，自动初始化数据库表
+def autoCreateTb(){
+    d = dict(STRING,ANY,true)
+    entrusts = `szEntrustStock`shEntrustStock`szEntrustBond`shEntrustBond
+    snapshots = `szSnapshotStock`shSnapshotStock`szSnapshotBond`shSnapshotBond`szBestsell50Stock`szBestbuy50Stock`shBestsellbuy50Stock`shBestsellbuyBond`szBestsellbuyBond
+    trades = `szTradeStock`shTradeStock`szTradeBond`shTradeBond
+    index = `shIndex`szIndex
+    afterTrades = `shAfterTrade`szAfterTrade
+    szTradeStat = `szTradeStat
+    equityMf = `equityMf
+    equity1_5Min = `equity1M`equity3M`equity5M`bond1M`bond3M`bond5M`idx1M`idx3M`idx5M
+    equity15_60Min = `equity15M`equity30M`equity60M`bond15M`bond30M`bond60M`idx15M`idx30M`idx60M
+    etf = `ETFSellBuy
+    futoptTick = `xsgeTickFut`xsieTickFut`xzceTickFut`xdceTickFut`xgfeTickFut`ccfxTickFut`xsgeTickOpt`xsieTickOpt`xzceTickOpt`xdceTickOpt`xgfeTickOpt`ccfxTickOpt
+    futoptCmb = `xzceCmbFut`xdceCmbFut`xgfeCmbFut
+    futoptOrderq = `xdceOrderqFut`xgfeOrderqFut`xdceOrderqOpt`xgfeOrderqOpt
+    futoptTqs = `xdceTqsFut`xgfeTqsFut`xdceTqsOpt`xgfeTqsOpt
+
+    futL1 = `multiCcfxL1Fut
+    fut1_5Mins = `multiCcfxMinFut`future1M`future3M`future5M
+    fut15_60Mins = `future15M`future30M`future60M
+
+    //-------------------------------------------------------
+    indexOptionTick = `indexOptionTick
+    futOptionTick = `futOptionTick
+    etfOptionTick = `etfOptionTick
+    hkexTick = `hkexTick
+
+    dataTypes = [entrusts, snapshots, trades, index, afterTrades, szTradeStat, equityMf, equity1_5Min, equity15_60Min, etf, futoptTick, futoptCmb, futoptOrderq, futoptTqs, futL1, fut1_5Mins, fut15_60Mins, indexOptionTick, futOptionTick, etfOptionTick, hkexTick]
+    createFuncs = [createOrder, createSnapshot, createTrade, createIndex, createAfterTrade, create6300, createEquityMf, createEquity1_5Min,createEquity15_60Min, createETF, createFutOptTickTable, createFutcmbTable, createFutOptOrderqTable, createFutOptTqsTable, createFutureL1, createFuture1_5Min, createFuture15_60Min, createIndexOptionTick, createFutOptionTick, createetfOptionTick, createHKExTick]
+
+    for (i in 0..(size(dataTypes) - 1)){
+        for (name in dataTypes[i]){
+            d[name] = createFuncs[i]
+        }
+    }
+    return d
+}
+
+// 不同日期，不同导入任务对应的 csv 文件、schema函数名、process函数名
+def totalMap(loadDate){
+    d = dict(STRING, ANY, true)
+    dateFile = temporalFormat(loadDate, "yyyyMMdd")
+    // 深交所委托成交 + 上交所最优买卖 50 档
+    if (loadDate < 2016.05.07){
+        // 深交所委托
+        d[`szEntrustStock] = ["SZ/" + dateFile + "_Order.csv", schemaOrder, processOrder]
+        // 深交所最优买卖 50 档
+        d[`szBestsell50Stock] = ["SZ/" + dateFile + "_OrderQueue.csv", schemaOrderQueue, processOrderQueue]
+        d[`szBestbuy50Stock] = ["SZ/" + dateFile + "_OrderQueue.csv", schemaOrderQueue, processOrderQueue]
+        // 深交所成交
+        d[`szTradeStock] = ["SZ/" + dateFile + "_Trade.csv", schemaTrade, processTrade]
+        // 上交所最优买卖 50 档
+        d[`shBestsellbuy50Stock] = ["SH/" + dateFile + "_OrderQueue.csv", schemaOrderQueue, processOrderQueue]
+    }else {
+        // 深交所委托
+        d[`szEntrustStock] = [dateFile + "/" + "mdl_6_33_0.csv", schema6330, process6330]
+        // 深交所最优买卖 50 档
+        d[`szBestsell50Stock] = [dateFile + "/" + "mdl_6_28_1.csv", schema6281, process6281]
+        d[`szBestbuy50Stock] = [dateFile + "/" + "mdl_6_28_2.csv", schema6281, process6281]
+
+        d[`szTradeStock] = [dateFile + "/" + "mdl_6_36_0.csv", schema6360, process6360]
+        // 上交所最优买卖 50 档
+        d[`shBestsellbuy50Stock] = [dateFile + "_OrderQueue.csv", schemaOrderQueue, processOrderQueue]
+    }
+
+    // 深交所股票快照
+    if (loadDate < 2016.05.07){
+        d[`szSnapshotStock] = ["SZ/" + dateFile + "_MarketData.csv", schemaSZMarketData, processSZMarketData]
+    }else if (2016.05.07 <= loadDate < 2019.06.05){
+        d[`szSnapshotStock] = [dateFile + "/" + "mdl_6_28_0.csv", schema6280_1, process6280_1]
+    }else {
+        d[`szSnapshotStock] = [dateFile + "/" + "mdl_6_28_0.csv", schema6280_2, process6280_2]
+    }
+
+    // 上交所股票快照
+    if (loadDate < 2016.05.07){
+        d[`shSnapshotStock] = ["SH/" + dateFile + "_MarketData.csv", schemaMarketData_1, processMarketData_1]
+    }else if (2016.05.07 <= loadDate < 2019.06.06){
+        d[`shSnapshotStock] = [dateFile + "_MarketData.csv", schemaMarketData_1, processMarketData_1]
+    }else {
+        d[`shSnapshotStock] = [dateFile + "_MarketData.csv", schemaMarketData_2, processMarketData_2]
+    }
+
+    // 上交所股票成交
+    if (loadDate < 2016.05.07){
+        d[`shTradeStock] = ["SH/" + dateFile + "_Transaction.csv", schemaTransaction_1, processTransaction_1]
+    }else if (2016.05.07 <= loadDate < 2021.04.26){
+        d[`shTradeStock] = [dateFile + "_Transaction.csv", schemaTransaction_1, processTransaction_1]
+    }else if (2021.04.26 <= loadDate < 2023.12.04){
+        d[`shTradeStock] = [dateFile + "_Transaction.csv", schemaTransaction_2, processTransaction_2]
+    }else {
+        d[`shTradeStock] = [dateFile + "/" + "mdl_4_24_0.csv", schemaTrade4240, processTrade4240]
+    }
+
+    // 上交所股票委托
+    if(2021.06.07 <= loadDate < 2023.12.04){
+        d[`shEntrustStock] = [dateFile + "/" + "mdl_4_19_0.csv", schema4190, process4190]
+    }else if (loadDate >= 2023.12.04){
+        d[`shEntrustStock] = [dateFile + "/" + "mdl_4_24_0.csv", schema4240, process4240]
+    }
+
+    // 上交所mdl4170
+    if(loadDate >= 2019.07.25){
+        d[`sh4170] = [dateFile + "/" + "mdl_4_17_0.csv", schema4170, process4170]
+    }
+
+    // 深交所委托回补
+    d[`szEntrustRebuild] = [dateFile + "/" + "mdl_6_33_0_rebuild.csv", schema6330, process6330]
+    // 深交所成交回补
+    d[`szTradeRebuild] = [dateFile + "/" + "mdl_6_36_0_rebuild.csv", schema6360, process6360]
+
+    // 债券数据
+    if (2021.12.20 <= loadDate < 2022.05.16){
+        d[`shEntrustBond] = [dateFile + "/" + "mdl_4_21_0.csv", schemaEntrust4210, processEntrust4210]
+        d[`shSnapshotBond] = [dateFile + "/" + "mdl_4_20_0.csv", schema4200, process4200]
+        d[`shBestsellbuyBond] = [dateFile + "/" + "mdl_4_22_0.csv", schema4220, process4220]
+        d[`shTradeBond] = [dateFile + "/" + "mdl_4_21_0.csv", schemaTrade4210, processTrade4210]
+    }else if ( loadDate >= 2022.05.16){
+        d[`shEntrustBond] = [dateFile + "/" + "mdl_4_21_0.csv", schemaEntrust4210, processEntrust4210]
+        d[`shSnapshotBond] = [dateFile + "/" + "mdl_4_20_0.csv", schema4200, process4200]
+        d[`shBestsellbuyBond] = [dateFile + "/" + "mdl_4_22_0.csv", schema4220, process4220]
+        d[`shTradeBond] = [dateFile + "/" + "mdl_4_21_0.csv", schemaTrade4210, processTrade4210]
+
+        d[`szEntrustBond] = [dateFile + "/" + "mdl_6_43_0.csv", schema6430, process6430]
+        d[`szSnapshotBond] = [dateFile + "/" + "mdl_6_42_0.csv", schema6420, process6420]
+        d[`szBestsellbuyBond] = [dateFile + "/" + "mdl_6_47_0.csv", schema6470, process6470]
+        d[`szTradeBond] = [dateFile + "/" + "mdl_6_44_0.csv", schema6440, process6440]
+    }
+
+    // equityMf
+    d[`equityMf] = ["equity_mf" + dateFile + ".txt", schemaEquityMf, processEquityMf]
+
+    // equityMin、bondMin、idxMin
+    for (name in `equity`bond`idx){
+        d[name + "1M"] = [name + "_pricemin" + dateFile + ".txt", schemaEquityMin, processEquityMin]
+        d[name + "3M"] = [name + "_price03min" + dateFile + ".txt", schemaEquityMin, processEquityMin]
+        d[name + "5M"] = [name + "_price05min" + dateFile + ".txt", schemaEquityMin, processEquityMin]
+        d[name + "15M"] = [name + "_price15min" + dateFile + ".txt", schemaEquityMin, processEquityMin]
+        d[name + "30M"] = [name + "_price30min" + dateFile + ".txt", schemaEquityMin, processEquityMin]
+        d[name + "60M"] = [name + "_price60min" + dateFile + ".txt", schemaEquityMin, processEquityMin]
+    }
+
+    // ETF
+    d[`ETFSellBuy] = [dateFile + "/" + "mdl_6_50_0.csv", schema6500, process6500]
+
+    // 上交所指数
+    d[`shIndex] = [dateFile + "_Index.csv", schemaShIndex, processShIndex]
+
+    // 上交所盘后固定价格交易行情
+    if (loadDate >= 2019.07.25){
+        d[`shAfterTrade] = [dateFile + "/" + "mdl_4_16_0.csv", schema4160, process4160]
+    }
+
+    if (loadDate >= 2016.05.07){
+        // 深交所指数
+        d[`szIndex] = [dateFile + "/" + "mdl_6_29_0.csv", schema6290, process6290]
+        // 深交所盘后定价交易业务行情，分为以成交价和以成交量加权平均价交易的两类行情， 包含成交总量、 成交总额、成交笔数与买卖十档的委托量
+        d[`szAfterTrade] = [dateFile + "/" + "mdl_6_31_0.csv", schema6310, process6310]
+        // 深交所成交量统计指标行情
+        d[`szTradeStat] =  [dateFile + "/" + "mdl_6_30_0.csv", schema6300, process6300]
+    }
+
+    // 期权期货
+    // tick 行情
+    getName = def (exchange, dataType, dateFile){
+        return dataType + "_" + exchange + "l2_" + dateFile + ".csv"
+    }
+    d[`xsgeTickFut] = [getName("xsge", "future", dateFile), schemaXsgeTick, processXsgeTick]
+    d[`xsieTickFut] = [getName("xsie", "future", dateFile), schemaXsieTick, processXsieTick]
+    d[`xzceTickFut] = [getName("xzce", "future", dateFile), schemaXzceTick, processXzceTick]
+    d[`xdceTickFut] = [getName("xdce", "future", dateFile), schemaXdceTick, processXdceTick]
+    d[`xgfeTickFut] = [getName("xgfe", "future", dateFile), schemaXgfeTick, processXgfeTick]
+    d[`ccfxTickFut] = [getName("ccfx", "future", dateFile), schemaCcfxTick, processCcfxTick]
+
+    d[`xsgeTickOpt] = [getName("xsge", "opt", dateFile), schemaXsgeTick, processXsgeTick]
+    d[`xsieTickOpt] = [getName("xsie", "opt", dateFile), schemaXsieTick, processXsieTick]
+    d[`xzceTickOpt] = [getName("xzce", "opt", dateFile), schemaXzceTick, processXzceTick]
+    d[`xdceTickOpt] = [getName("xdce", "opt", dateFile), schemaXdceTick, processXdceTick]
+    d[`xgfeTickOpt] = [getName("xgfe", "opt", dateFile), schemaXgfeTick, processXgfeTick]
+    d[`ccfxTickOpt] = [getName("ccfx", "opt", dateFile), schemaCcfxTick, processCcfxTick]
+
+    // 组合行情
+    d[`xzceCmbFut] = [getName("xzce", "futcmb", dateFile), schemaXzceCmb, processXzceCmb]
+    d[`xdceCmbFut] = [getName("xdce", "futcmb", dateFile), schemaXdceCmb, processXdceCmb]
+    d[`xgfeCmbFut] = [getName("xgfe", "futcmb", dateFile), schemaXdceCmb, processXgfeCmb]
+
+    // 最优价十笔委托
+    d[`xdceOrderqFut] = [getName("xdce", "futorderq", dateFile), schemaXdceOrderq, processXdceOrderq]
+    d[`xgfeOrderqFut] = [getName("xgfe", "futorderq", dateFile), schemaXgfeOrderq, processXgfeOrderq]
+
+    d[`xdceOrderqOpt] = [getName("xdce", "optorderq", dateFile), schemaXdceOrderq, processXdceOrderq]
+    d[`xgfeOrderqOpt] = [getName("xgfe", "optorderq", dateFile), schemaXgfeOrderq, processXgfeOrderq]
+
+    // 成交量统计
+    d[`xdceTqsFut] = [getName("xdce", "futtqs", dateFile), schemaXdceTqs, processXdceTqs]
+    d[`xgfeTqsFut] = [getName("xgfe", "futtqs", dateFile), schemaXgfeTqs, processXgfeTqs]
+
+    d[`xdceTqsOpt] = [getName("xdce", "opttqs", dateFile), schemaXdceTqs, processXdceTqs]
+    d[`xgfeTqsOpt] = [getName("xgfe", "opttqs", dateFile), schemaXgfeTqs, processXgfeTqs]
+
+    // 期权期货L1与分钟线数据(内含多个文件)
+    // 直接传入 zip 而不是 txt csv
+    d[`multiCcfxL1Fut] = ["future_price" + dateFile + ".zip", schemaFutureL1, processFutureL1]
+    d[`multiCcfxMinFut] = ["future_pricemin" + dateFile + ".zip", schemaFutureMins, processFutureMins]
+
+    // 期货分钟线数据(内含一个文件)
+    for (name in `future){
+        d[name + "1M"] = [name + "_pricemin" + dateFile + ".txt", schemaFutureMins, processFutureMins]
+        d[name + "3M"] = [name + "_price03min" + dateFile + ".txt", schemaFutureMins, processFutureMins]
+        d[name + "5M"] = [name + "_price05min" + dateFile + ".txt", schemaFutureMins, processFutureMins]
+        d[name + "15M"] = [name + "_price15min" + dateFile + ".txt", schemaFutureMins, processFutureMins]
+        d[name + "30M"] = [name + "_price30min" + dateFile + ".txt", schemaFutureMins, processFutureMins]
+        d[name + "60M"] = [name + "_price60min" + dateFile + ".txt", schemaFutureMins, processFutureMins]
+    }
+
+    //----------------------------------------------------------
+    //指数期权tick行情
+    d[`indexOptionTick] = [ "idx_opt_price" + dateFile + ".txt", schemaIndexOptionTick, processIndexOptionTick]
+    //期货期权tick行情
+    d[`futOptionTick] = [ "future_opt_price" + dateFile + ".txt", schemaFuturesOptionTick, processFuturesOptionTick]
+    //ETF期权tick行情
+    d[`etfOptionTick] = [ "option_price" + dateFile + ".txt", schemaETFOptionTick, processETFOptionTick]
+    // 港交所 Tick 行情
+    if (loadDate == 1970.01.01){
+        d[`hkexTick] = [ "equity_price" + dateFile + ".txt", schemaHKTickOld, processHKTick]
+    }else if (loadDate between 1970.01.02:2026.03.30){
+        d[`hkexTick] = [ "equity_price" + dateFile + ".txt", schemaHKTick, processHKTick]
+    }else {
+        d[`hkexTick] = [ "equity_price" + dateFile + ".txt", schemaHKTickNew, processHKTickNew]
+    }
+
+    return d
+}
+
+
+// 根据数据类型和起止日期，获取所需的所有数据文件
+def getFilesNeed(dataTypes, startDate, endDate, mutable infoTb){
+    msgInfo, msgWarn, msgError = getMsgType(concat(dataTypes, "_"), startDate, endDate)
+
+    if (startDate > endDate){
+        msg = msgError +  " startDate 必须小于 endDate..."
+        writeRunLog(msg, infoTb)
+        throw msg
+    }
+
+    if (dataTypes[0] == "hkexTick"){
+        tradeDays = getMarketCalendar(`XHKG, startDate, endDate)
+    }else{
+        tradeDays = getMarketCalendar(`XSHE, startDate, endDate)
+    }
+
+    // 如果没有交易日期，则报错
+    if (size(tradeDays) == 0){
+        msg = msgError + concat(startDate..endDate, "、") + " 不是交易日期，请确认..."
+        writeRunLog(msg, infoTb)
+        throw msg
+    }
+
+    csvsNeed = []
+    // 对于每个交易日，通过映射函数获取所有数据类型的csv与schema、proces函数映射
+    // 获取本次导入任务所需的所有文件名
+    for(loadDate in tradeDays){
+        dateFile = temporalFormat(loadDate, "yyyyMMdd")
+        d = totalMap(loadDate)
+
+        csvNames = each(x -> x[0], d[dataTypes])
+        csvNames = csvNames[!isNull(csvNames)]
+        csvsNeed.append!(csvNames)
+    }
+
+    csvsNeed = csvsNeed.flatten()
+    if (all(each(isNull, csvsNeed))){
+        msg = msgError + "未找到需导入的数据映射, 请排查参数是否正确..."
+        writeRunLog(msg, infoTb)
+        throw msg
+    }
+    return csvsNeed
+}
+
+// 根据数据类型和起止时间获取所需的 csv 数据文件路径
+def getAllCsvPaths(dataTypes, startDate, endDate, filePath, mutable infoTb){
+    msgInfo, msgWarn, msgError = getMsgType(concat(dataTypes, "_"), startDate, endDate)
+
+    // 获取目录下所有的非目录数据文件, 递归操作，建议 filePath 设置为最接近数据文件的目录
+    res = []
+    getAllFiles(filePath, res)
+    res = table(res as name)
+
+    // 获取本次导入任务所需的所有文件名
+    csvsNeed = getFilesNeed(dataTypes, startDate, endDate, infoTb)
+
+    // 判断哪些已经解压，哪些需要解压，这里用表作为数据结构
+    errorFiles = []
+    res1 = table(10:0, `csvNeed`actualFile, [STRING, STRING])
+
+    for (objName in csvsNeed){
+        // 获取数据文件完整路径
+        fullCsv = (exec name from res where name.endsWith(objName))[0]
+
+        // 如果不存在，判断是否有对应压缩文件
+        if (isNull(fullCsv)){
+            objNames = objName.split("/").regexReplace("txt|csv","")
+            tmp = res
+            // 根据多重筛选来获取唯一的目标zip文件
+            for (objName1 in objNames){
+                tmp = select name from tmp where name like ("%" + string(objName1) + "%")
+            }
+
+            tmp = select * from tmp where name.endsWith(".zip")
+            fullZip = (tmp.name)[0]
+
+            // 不存在对应压缩文件
+            if (isNull(fullZip)){
+                // 有哪些文件是可有可无的
+                if (regexFind(objName, "rebuild") != -1){
+                    res1.tableInsert((objName, "ignored"))
+                }else {
+                    errorFiles.append!(objName)
+                }
+            }else {
+                // 存在压缩文件
+                if (fullZip.endsWith(".zip")){
+                    res1.tableInsert((objName, fullZip))
+                }
+            }
+        }else {
+            // 存在数据文件
+            res1.tableInsert((objName, fullCsv))
+        }
+    }
+
+    // 如果不存在压缩文件，则报错
+    if (errorFiles.size() > 0){
+        msg = msgError + "缺失数据文件和压缩文件: \n" + concat(errorFiles, "\n")
+        writeRunLog(msg, infoTb)
+        throw msg
+    }
+    return res1
+}
+
+// 解压压缩文件
+def unzip(dt, dataType, idate, mutable subFilesTb, mutable infoTb){
+    msgInfo, msgWarn, msgError = getMsgType(dataType, idate, idate)
+
+    // 用于标记当前csv文件正在使用中，不能被删除
+    // 目前只 "mdl_4_24" 这个文件会被股票委托和股票成交同时使用。
+    filesToLock = exec actualFile
+        from subFilesTb
+        where actualFile != "ignored"
+        and regexFind(actualFile, "mdl_4_24") != -1
+
+    for(existedFile in filesToLock){
+        flag = dt
+        dir, f = getDirAndFile(existedFile)
+        lockName = regexReplace(f,".zip|.txt|.csv|^[0-9]+_","")
+        if (!exists(dir + "/" + lockName + ".lock." + flag)) mkdir(dir + "/" + lockName + ".lock." + flag)
+    }
+
+    // 解压每个需要的压缩文件
+    unzipFiles = exec actualFile
+        from subFilesTb
+        where actualFile.endsWith(".zip")
+
+    unzipCount = unzipFiles.size()
+
+    n = 0
+    if (unzipCount > 0){
+        msg = msgWarn + idate + " 缺失数据文件, 但是存在相应压缩文件, 共 " + unzipCount + " 个文件, 正在解压中..."
+        writeRunLog(msg, infoTb)
+        for (unzipFile in unzipFiles){
+            unzipDir, fileName = getDirAndFile(unzipFile)
+            fileName = fileName.split(".")[0]
+
+            // 判断是否有其它任务在解压，避免冲突
+            print("正在解压 " + unzipFile + "...")
+            try{
+                mkdir(unzipFile + ".lock")
+                // 如果解压的zip文件内是多个文件，则
+                if (dt.startsWith("multi")){
+                    //script = "unzip -j -P DataYes -o " + unzipFile + " -d " + unzipDir + "/" + fileName + ";"
+                    zip::unzip(unzipFile, unzipDir + "/" + fileName, , , "DataYes")
+                }else {
+                    //script = "unzip -j -P DataYes " + unzipFile + " -d " + unzipDir + "; "
+                    zip::unzip(unzipFile, unzipDir, , , "DataYes")
+                }
+                rmdir(unzipFile + ".lock")
+                msg = msgInfo + unzipFile + "[zip plugin] 已成功解压..."
+                writeRunLog(msg, infoTb)
+
+            }catch(ex){
+                msg  = msgWarn + unzipFile + "解压过程中报错，请手动查看..."
+                writeRunLog(msg, infoTb)
+                throw ex
+            }
+
+            tb =  select * from files(unzipDir)
+            obj = fileName.regexReplace("^[0-9_]+","")
+
+            if (dt.startsWith("multi")){
+                existedFile = exec unzipDir + "/" + filename
+                from tb
+                where (!filename.endsWith(".zip"))
+                and filename.regexReplace(".txt|.csv|^[0-9]+_","") == obj
+            }else{
+                existedFile = exec unzipDir + "/" + filename
+                from tb
+                where (!filename.endsWith(".zip"))
+                and filename.regexReplace(".txt|.csv|^[0-9]+_","") == obj
+                and (filename.endsWith(".csv") or filename.endsWith(".txt"))
+
+                if (isNull(existedFile[0])){
+                    msg = msgInfo + unzipFile + "数据文件解压后, 可能具有多重文件夹..."
+                    writeRunLog(msg, infoTb)
+                    res = []
+                    getAllFiles(unzipDir, res)
+                    tb = table(res as filename)
+                    existedFile = exec filename
+                        from tb
+                        where (!filename.endsWith(".zip"))
+                        and filename.regexReplace(".txt|.csv|^[0-9]+_","").endsWith(obj)
+                        and (filename.endsWith(".csv") or filename.endsWith(".txt"))
+                }
+            }
+
+            existedFile = existedFile[0]
+            if (isNull(existedFile)){
+                // 如果文件太小，可能在等待过程中，其它线程已经解压、导入、删除了csv文件，导致后续报错，这里需要重新解压
+                msg  = msgWarn + unzipFile + "被其它导入任务解压并删除了或者压缩文件是加密的，重新执行解压操作..."
+                writeRunLog(msg, infoTb)
+                if (dt.startsWith("multi")){
+                    zip::unzip(unzipFile, unzipDir + "/" + fileName, , , "DataYes")
+                }else {
+                    zip::unzip(unzipFile, unzipDir, , , "DataYes")
+                }
+                tb =  select * from files(unzipDir)
+                obj = fileName.regexReplace("^[0-9_]+","")
+
+                if (dt.startsWith("multi")){
+                    existedFile = exec unzipDir + "/" + filename
+                    from tb
+                    where (!filename.endsWith(".zip"))
+                    and filename.regexReplace(".txt|.csv|^[0-9]+_","") == obj
+                }else{
+                    existedFile = exec unzipDir + "/" + filename
+                    from tb
+                    where (!filename.endsWith(".zip"))
+                    and filename.regexReplace(".txt|.csv|^[0-9]+_","") == obj
+                    and (filename.endsWith(".csv") or filename.endsWith(".txt"))
+
+                    if (isNull(existedFile[0])){
+                        msg = msgInfo + unzipFile + "数据文件解压后, 可能具有多重文件夹..."
+                        writeRunLog(msg, infoTb)
+                        res = []
+                        getAllFiles(unzipDir, res)
+                        tb = table(res as filename)
+                        existedFile = exec filename
+                            from tb
+                            where (!filename.endsWith(".zip"))
+                            and filename.regexReplace(".txt|.csv|^[0-9]+_","").endsWith(obj)
+                            and (filename.endsWith(".csv") or filename.endsWith(".txt"))
+                    }
+                }
+
+                existedFile = existedFile[0]
+                if (isNull(existedFile)){
+                    msg = msgError + "[未找到解压文件] 在解压 " + unzipFile + " 中出了问题, 请手动解压... "
+                    writeRunLog(msg, infoTb)
+                    throw msg
+                }
+            }
+
+            update subFilesTb set actualFile = existedFile  where actualFile = unzipFile
+
+            n += 1
+            if(n % 5 == 0 or n == unzipCount){
+                msg = msgInfo + "已解压 " + n + " / " + unzipCount + " 个文件... "
+                writeRunLog(msg, infoTb)
+            }
+        }
+    }
+
+    // 确保所有文件解压完整
+    if (unzipCount > 0){
+        totalZips = unzipFiles.flatten()
+        do{
+            sleep(2000)
+        }while (any(exists(totalZips + ".lock")))
+    }
+
+    // 确认存在相应的 csv 或 txt 数据文件
+    totalFiles = subFilesTb.actualFile
+    realFiles = totalFiles[totalFiles != "ignored"]
+    isExist = exists(realFiles)
+
+    if(all(isExist)){
+        msg = msgInfo + "[checkSuccess] 依赖的 csv 文件全部存在, 准备进行导入操作..."
+        writeRunLog(msg, infoTb)
+        return dict(subFilesTb.csvNeed, subFilesTb.actualFile)
+    }else{
+        notFoundCsvs = realFiles[!isExist]
+        msg = msgError + "以下 csv 文件未存在, 请准备好数据源再执行导入:\n" + concat(notFoundCsvs,"\n")
+        writeRunLog(msg, infoTb)
+        throw msg
+    }
+}
+
+// 删除解压后的文件
+def delCsv(dataType, idate, subFilesTb, mutable infoTb){
+    msgInfo, msgWarn, msgError = getMsgType(dataType, idate, idate)
+
+    // 如果解压文件下是多个数据文件
+    if (dataType.startsWith("multi")){
+        msg = msgInfo + "准备删除已有的数据目录共 " +  subFilesTb.size() + " 个..."
+        for (dir in subFilesTb.actualFile){
+            try{
+                writeRunLog(msgInfo + "正在删除文件: " + dir,infoTb)
+                rmdir(dir, true)
+                if (!exists(dir)){
+                    msg = msgInfo + dir +  "删除成功..."
+                    writeRunLog(msg, infoTb)
+                }else{
+                    msg = msgInfo + dir + "删除失败, 请手动删除..."
+                    writeRunLog(msg, infoTb)
+                }
+            }catch(ex){
+                msg = msgError + "rm 函数执行失败: " + string(ex[1])
+                writeRunLog(msg, infoTb)
+            }
+        }
+        return
+    }
+
+    // 如果解压文件下是一个数据文件
+    // 只删除不被其它任务使用的csv文件
+    csvs = []
+    for(existedFile in (exec actualFile from subFilesTb where actualFile != "ignored")){
+        dir, csvname = getDirAndFile(existedFile)
+        lockName = regexReplace(csvname,".zip|.txt|.csv|^[0-9]+_","")
+        if ((exec count(*) from files(dir) where filename like (lockName + ".lock%"))[0] == 0){
+            filesToDelete = exec filename
+                from files(dir)
+                where filename like ("%" + lockName + ".csv")
+                or filename like ("%" + lockName + ".txt")
+
+            csvs.append!(dir + "/" + filesToDelete)
+        }
+    }
+
+    csvs = csvs.flatten()
+    if (size(csvs) > 0){
+        msg = msgInfo + "准备删除已有的 csv 数据文件共 " +  csvs.size() + " 个..."
+        writeRunLog(msg, infoTb)
+        for (csv in csvs){
+            try{
+                writeRunLog(msgInfo + "正在删除文件: " + csv,infoTb)
+                rm(csv)
+                if (!exists(csv)){
+                    msg = msgInfo + csv +  "删除成功..."
+                    writeRunLog(msg, infoTb)
+                }else{
+                    msg = msgWarn + csv + "删除失败, 请手动删除..."
+                    writeRunLog(msg, infoTb)
+                }
+            }catch(ex){
+                msg = msgError + "rm 函数执行失败: " + string(ex[1])
+                writeRunLog(msg, infoTb)
+            }
+        }
+    }
+}
+
+// 将csv文件导入, 并处理为内存表
+def loadCsvToTable(dataType, dataRange, filePath, loadDate, mutable infoTb, totalFilesMap, delimiter = ","){
+    dateStr = temporalFormat(loadDate, "yyyyMMdd")
+    msgInfo, msgWarn, msgError = getMsgType(dataType, loadDate, loadDate)
+    csvName, schemaFunc, processFunc = totalMap(loadDate)[dataType]
+
+    // 当映射字典里面没有 csvName 时，说明该日期没有相应数据文件，应该跳过
+    if (isNull(csvName)){
+        msg = msgWarn + "在日期 " + dateStr + " 没有 " + dataType + " 的相应数据文件..."
+        writeRunLog(msg, infoTb)
+        return NULL
+    }
+
+    csvPath = totalFilesMap[csvName]
+    msg = msgInfo + " 即将导入 " + csvName.regexReplace(".zip","") + " 到内存... 对应路径为：" + csvPath
+    writeRunLog(msg, infoTb)
+
+    // 判断是否是文件夹
+    dir, f = getDirAndFile(csvPath)
+    isDir = (exec isDir from files(dir) where filename == f)[0]
+    if (isDir){
+        csvPaths = csvPath + "/" + (exec filename from files(csvPath))
+        // 如果一个目录下多个数据文件，则循环导入到同一张内存表中
+        tb = loadText(csvPaths[0], delimiter, schemaFunc())
+        for (csvPath in csvPaths[1:]){
+            tbTmp = loadText(csvPath, delimiter, schemaFunc())
+            tb.tableInsert(tbTmp)
+        }
+    }else {
+        sche = extractTextSchema(csvPath, delimiter)
+        // 实际文件与数据字典不符，做额外判断
+        if (dataType == "shTradeStock"){
+            if (2016.05.07 <= loadDate < 2023.11.27){
+                // 含有 BizIndex
+                if (sche.size() == 14){
+                    csvName, schemaFunc, processFunc = totalMap(2021.04.26)[dataType]
+                // 不含 BizIndex
+                } else if (sche.size() == 13){
+                    csvName, schemaFunc, processFunc = totalMap(2021.04.25)[dataType]
+                }
+            }
+        }
+        if (dataType == "hkexTick"){
+            if (sche.size() == 55){
+                csvName, schemaFunc, processFunc = totalMap(2020.01.01)[dataType]
+            }else if (sche.size() == 91){
+                csvName, schemaFunc, processFunc = totalMap(2026.03.31)[dataType]
+            }else{
+                csvName, schemaFunc, processFunc = totalMap(1970.01.01)[dataType]
+            }
+        }
+        tb = loadText(csvPath, delimiter, schemaFunc())
+    }
+
+    msg = msgInfo + " 导入 " + csvName + " 到内存成功, 即将根据规则处理该表..."
+    writeRunLog(msg, infoTb)
+
+    if (regexFind(dataType, "Fut|Opt|future") == -1){
+        // 非期权期货数据
+        tb, n1, n2 = processFunc(dateStr, tb, dataRange)
+    }else {
+        // 期权期货数据
+        tb, n1, n2 = processFunc(tb)
+    }
+
+    msg = msgInfo + csvName + " 处理成功！处理前共 " + n1 + " 条数据, 处理后共 " + n2 + " 条数据..."
+    writeRunLog(msg, infoTb)
+    return tb
+}
+
+// 导入前，需先删除已有的数据
+def deleteData(dataType, loadDate, dbname, tableName, msgInfo, mutable infoTb){
+    pt = loadTable(dbname, tableName)
+    if (regexFind(dataType,"sz|sh") != -1){
+        exchange = dataType[:2]
+        tmpData = select top 10 * from pt where date(tradetime) = loadDate and market = exchange
+        if(size(tmpData) == 0){
+            msg = msgInfo + "库表在当前日期无数据，跳过删除..."
+            writeRunLog(msg, infoTb)
+            return
+        }
+        msg = msgInfo + "正在删除 " + dataType + " 在 " + loadDate + " 已有数据!"
+        writeRunLog(msg, infoTb)
+        delete from pt where date(tradetime) = loadDate and market = exchange
+
+    }else if (dataType.endsWith("Fut") or dataType.endsWith("Opt")){
+        if (dataType.startsWith("multi")){
+            exchange = dataType[5:9]
+            n = (exec count(*) from loadTable(dbname, tableName) where date(TradeTime) = loadDate and lower(MARKET) = lower(exchange))[0]
+            if (n == 0){
+                msg = msgInfo + "库表在当前日期无数据，跳过删除..."
+                writeRunLog(msg, infoTb)
+                return
+            }
+            msg = msgInfo + "正在删除 " + dataType + " 在 " + loadDate + " 已有数据共 " + n + "条!"
+            writeRunLog(msg, infoTb)
+            delete from pt where date(TradeTime) = loadDate and lower(MARKET) = lower(exchange)
+
+        }else {
+            exchange = dataType[:4]
+            n = (exec count(*) from loadTable(dbname, tableName) where date(TradDay)=loadDate and sortCo = exchange)[0]
+            if(n == 0){
+                msg = msgInfo + "库表在当前日期无数据，跳过删除..."
+                writeRunLog(msg, infoTb)
+                return
+            }
+            msg = msgInfo + "正在删除 " + dataType + " 在 " + loadDate + " 已有数据共 " + n + "条!"
+            writeRunLog(msg, infoTb)
+            delete from pt where date(TradDay) = loadDate and sortCo = exchange
+        }
+    }else {
+        n = (exec count(*) from pt where date(tradetime) = loadDate)[0]
+        if (n == 0){
+            msg = msgInfo + "库表在当前日期无数据，跳过删除..."
+            writeRunLog(msg, infoTb)
+            return
+        }
+        msg = msgInfo + "正在删除 " + dataType + " 在 " + loadDate + " 已有数据共 " + n + "条!"
+        writeRunLog(msg, infoTb)
+        delete from pt where date(tradetime) = loadDate
+    }
+    msg = msgInfo + "删除完毕..."
+    writeRunLog(msg, infoTb)
+}
+
+// 内存表导入 dolphindb 数据库表
+def tableToDdb(tb, dataType, loadDate, dbname, tableName, mutable infoTb, exchange, isSplit = false){
+    msgInfo, msgWarn, msgError = getMsgType(dataType, loadDate, loadDate)
+    // 如果 tb = NULL , 则直接返回
+    if(type(tb) == 0) return ;
+
+    // 删除已有数据
+    deleteData(dataType, loadDate, dbname, tableName, msgInfo, infoTb)
+
+    pt = loadTable(dbname, tableName)
+    sche = schema(pt)
+    parCols = sche.partitionColumnName
+    parType = sche.partitionTypeName
+    parSchema = sche.partitionSchema
+    s = 0
+    if (typestr(parCols) != "STRING"){
+        idx = find(parType, "HASH")
+        hashNum = parSchema[idx]
+        parCol = parCols[idx]
+        for (hash in til(hashNum)){
+            whereCon = parseExpr(stringFormat("hashBucket(%W, %W) == %W", parCol, string(hashNum), string(hash)))
+            tmpData = sql(sqlCol("*"), tb, whereCon).eval()
+            securityInfo = sql(sqlColAlias(<count(*)>, `cnt), tmpData, groupBy = sqlCol(parCol), groupFlag = 1).eval()
+            securityCount = size(securityInfo)
+
+            //数据入库
+            n = pt.tableInsert(tmpData)
+            s += n
+            msg = stringFormat("%W%W 在标的的哈希值为 %W 的数据已入库，共: %W 条数据 ", msgInfo, dataType, string(hash), string(n))
+            writeRunLog(msg, infoTb)
+        }
+    }else{
+        s = pt.tableInsert(tb)
+    }
+    msg = msgInfo + "成功入库 , 导入: "  + dbname  + " " + tableName + " 共 " + s + " 条数据..."
+    writeRunLog(msg, infoTb)
+}
+
+// 整个导入流程的模板
+def loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType, deleteCsv = true){
+    // 登陆账户，访问数据库有权限管理
+    login(userName, password)
+
+    // 获取当前sessionid和用户名
+    session, user = getCurrentSessionAndUser()[0:2]
+
+    // 初始化配置
+    dataType = concat(dataTypes,"_")
+    infoTb = table(1:0,["msg"],[STRING])
+    msgInfo, msgWarn, msgError = getMsgType(dataType, startDate, endDate)
+    msg = msgInfo + "----------------------  [BEGIN]  ----------------------"
+    writeRunLog(msg, infoTb)
+
+    // 如果 dataType 以 M 结尾, 则执行以下操作
+    if (dataTypes[0].endsWith("M") and dataTypes[0].regexFind("future") == -1){
+        rowid = int(string(filePath[0]))
+        filePath = substr(filePath, 1)
+        dataType = dataTypes[rowid]
+    }
+
+    // 判断是否存在所有交易日期的数据文件, 如果不存在对应数据的压缩文件，则报错
+    // 返回一个表，csvNeed 字段是 totalMap 中定义的需求数据文件名，actualFile 字段是对应需求数据文件的绝对地址
+    // 这个绝对地址可能是 zip 文件(还未解压), csv、txt 文件(已解压或之前就存在)
+    totalFilesTb = getAllCsvPaths(dataTypes, startDate, endDate, filePath, infoTb)
+
+    // 定义共享表，如果导入过程中报错，则显示导入日期和报错信息
+    if (!defined("tlDataLoadInfo", SHARED)){
+        tb = keyedTable(`dataType`loadDate, 100:0, `dataType`loadDate`error, `SYMBOL`DATE`STRING)
+        share(tb, `tlDataLoadInfo)
+    }
+    errorInfo = objByName("tlDataLoadInfo", true)
+
+    // 当数据表不存在时，自动创建表
+    dt = dataTypes[0]
+    if(!existsTable(dbname, tableName)){
+        msg = msgWarn + "分布式表: " + dbname + " : " + tableName + " 尚未存在, 正在创建中..."
+        writeRunLog(msg, infoTb)
+        try{
+            createFunc = autoCreateTb()[dt]
+            createFunc(dbname, tableName, userName, password)
+        }catch(ex){
+            // 当多个同一类型任务同时初始化时，会 S00002 错误，需要先延迟下再重新执行
+            sleep(rand(2000,1))
+            createFunc = autoCreateTb()[dt]
+            createFunc(dbname, tableName, userName, password)
+        }
+        msg = msgWarn + "分布式表: " + dbname + " : " + tableName + " 创建完毕..."
+        writeRunLog(msg, infoTb)
+    }
+
+    // 开始载入
+    msg = msgInfo + "开始载入" + startDate + "_" + endDate + " [" + dataType + "] ..."
+    writeRunLog(msg, infoTb)
+
+    // 指定导入起始日期和结束日期，按天做循环
+    // 港交所
+    if(dt == "hkexTick"){
+        tradeDays = getMarketCalendar(`XHKG, startDate, endDate)
+    }else{
+        // 上交所
+        tradeDays = getMarketCalendar(`XSHE, startDate, endDate)
+    }
+    totalTradeDateCount = size(tradeDays)
+    alreadLoadedCount = 0
+    errMsg = ""
+    for(loadDate in tradeDays){
+        // 如果解压失败，错误不应该被捕获
+        dateFile = temporalFormat(loadDate, "yyyyMMdd")
+        // 从 csvNeed -> actualFile 映射表中获取当前日期的部分
+        subFilesTb = select * from totalFilesTb where regexFind(actualFile, dateFile) != -1
+        // 如果是多个目标的，需要进行进一步过滤防止多次解压缩和删除文件
+        if (dataTypes[0].endsWith("M") and dataTypes[0].regexFind("future") == -1){
+            subFilesTb = select * from subFilesTb where rowNo(csvNeed) == rowid
+        }
+        // 如果 subFilesTb actualFile 字段中存在 zip 文件名, 则进行解压，然后更新为解压后的目录(含多个文件)或文件(只有单个数据文件)
+        totalFilesMap = unzip(dt, dataType, loadDate, subFilesTb, infoTb)
+        try{
+            // 依次执行数据导入函数，进行导入
+            for(loadFunc in loadFuncs){
+                loadFunc(filePath, loadDate, dbname, tableName, infoTb, totalFilesMap)
+            }
+            msg = stringFormat("%W[%W] [%W] 导入成功...", msgInfo, dateFile, dataType)
+            writeRunLog(msg, infoTb)
+
+            // 删除锁目录
+            rmLockDir(subFilesTb, dt)
+
+            // 删除已解压的文件或数据目录
+            if (deleteCsv){
+                delCsv(dataType, loadDate, subFilesTb, infoTb)
+            }
+            alreadLoadedCount += 1
+        }catch(ex){
+            // 若在整个流程中遇到了错误，则应记录且删除已解压文件
+            errMsg = ex[1]
+            print(errMsg)
+            errorInfo.tableInsert((dataType, loadDate, errMsg))
+
+            rmLockDir(subFilesTb,dt)
+            // 删除已解压的文件
+            if (deleteCsv){
+                delCsv(dataType, loadDate, subFilesTb, infoTb)
+            }
+            // 导入过程中遇到报错时，进行下一天的导入
+            throw ex
+        }
+        errorInfo.tableInsert((dataType, loadDate, errMsg))
+    }
+    msg = msgInfo + "[success]" + startDate + "_" + endDate + dataType + "载入成功..."
+    writeRunLog(msg, infoTb)
+
+    msg = msgInfo + "----------------------  [END]  ----------------------"
+    writeRunLog(msg, infoTb)
+    return infoTb
+}
+
+
+// 测试函数，根据特定日期，返回一个表，以查看特定日期中，csv数据文件与schema函数和process函数的映射关系是否正确
+/*
+def getMap(loadDate){
+	tb = table(50:0,`dataType`csvName`schemaFunc`processFunc,[STRING,STRING,STRING,STRING])
+	d = totalMap(loadDate)
+	for(i in d.keys()){
+		schemaFuncName = string(d[i][1]).regexFindStr("schema[0-9a-zA-Z_]+")
+		processFuncName = string(d[i][2]).regexFindStr("process[0-9a-zA-Z_]+")
+		tb.tableInsert((i,d[i][0],schemaFuncName,processFuncName))
+	}
+	return tb
+}
+loadDate1 = 2016.05.06
+loadDate2 = 2016.05.07
+
+loadDate1 = 2019.06.04
+loadDate2 = 2019.06.05
+
+loadDate1 = 2019.06.05
+loadDate2 = 2019.06.06
+
+loadDate1 = 2023.11.26
+loadDate2 = 2023.11.27
+
+loadDate1 = 2021.06.06
+loadDate2 = 2021.06.07
+
+loadDate1 = 2021.12.19
+loadDate2 = 2021.12.20
+
+loadDate1 = 2019.07.24
+loadDate2 = 2019.07.25
+
+loadDate1 = 2022.05.15
+loadDate2 = 2022.05.16
+
+loadDate1 = 2021.04.25
+loadDate2 = 2021.04.26
+tb1 = getMap(loadDate1)
+tb2 = getMap(loadDate2)
+select * from fj(tb1,tb2,`dataType) where tb1.schemaFunc != tb2.schemaFunc
+select * from fj(tb1,tb2,`dataType) where tb1.csvName != tb2.csvName
+
+
+*/

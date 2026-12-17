@@ -1,0 +1,349 @@
+module ImportTLData::loadTLEquity
+
+/*
+ * @Brief: Import equity factors and equity, bond and index minute bars.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+use ImportTLData::setting
+
+def validateMinuteBarTableNames(tbnames, intervals){
+    if (form(tbnames) != 1 || size(tbnames) != 3){
+        throw "tbnames must contain exactly three table names for " + intervals + " minute bars."
+    }
+}
+
+// equityMf数据
+def loadEquityMfDaily(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("equityMf", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "equityMf", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = true)
+}
+
+/*
+ * @FunctionName: loadTLEquityMf
+ * @Brief: Import DataYes data using loadTLEquityMf; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tableName: Name of the destination table.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEquity
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLEquityMf("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", "data", "/data/tl", "batch")
+ */
+def loadTLEquityMf(userName, password, startDate, endDate, dbname, tableName, mutable filePath, loadType){
+    dataTypes = ["equityMf"]
+    loadFuncs = [loadEquityMfDaily]
+    infoTb = loadTemplate(dataTypes, loadFuncs, userName, password, startDate, endDate, dbname, tableName, filePath, loadType)
+    return infoTb
+}
+
+//loadTLEquityMf("admin", "123456", 2023.10.17, 2023.10.17, "dfs://level2_tl", "equityMf","/hdd/hdd3/customer/tlData", "batch")
+
+// equityPriceMin数据
+def loadEquity1M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("equity1M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "equity1M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadEquity3M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("equity3M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "equity3M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadEquity5M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("equity5M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "equity5M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadEquity15M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("equity15M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "equity15M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadEquity30M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("equity30M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "equity30M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadEquity60M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("equity60M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "equity60M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLEquity1_5Min
+ * @Brief: Import DataYes data using loadTLEquity1_5Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tbnames: Three destination table names, in ascending bar interval order.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEquity
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLEquity1_5Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", ["bar1", "bar3", "bar5"], "/data/tl", "batch")
+ */
+def loadTLEquity1_5Min(userName, password, startDate, endDate, dbname, tbnames, mutable filePath, loadType){
+    validateMinuteBarTableNames(tbnames, "1, 3, and 5")
+    dataTypes = ["equity1M","equity3M","equity5M"]
+    loadFuncs = [loadEquity1M,loadEquity3M,loadEquity5M]
+    infoTb = table(1:0,[`msg],[STRING])
+    for(i in 0..2){
+        loadFunc = [loadFuncs[i]]
+        tableName = tbnames[i]
+        filePath = string(i) + filePath
+        infoTb.append!(loadTemplate(dataTypes, loadFunc, userName, password, startDate, endDate, dbname, tableName, filePath, loadType))
+    }
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLEquity15_60Min
+ * @Brief: Import DataYes data using loadTLEquity15_60Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tbnames: Three destination table names, in ascending bar interval order.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEquity
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLEquity15_60Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", ["bar1", "bar3", "bar5"], "/data/tl", "batch")
+ */
+def loadTLEquity15_60Min(userName, password, startDate, endDate, dbname, tbnames, mutable filePath, loadType){
+    validateMinuteBarTableNames(tbnames, "15, 30, and 60")
+    dataTypes = ["equity15M","equity30M","equity60M"]
+    loadFuncs = [loadEquity15M,loadEquity30M,loadEquity60M]
+    infoTb = table(1:0,[`msg],[STRING])
+    for(i in 0..2){
+        loadFunc = [loadFuncs[i]]
+        tableName = tbnames[i]
+        filePath = string(i) + filePath
+        infoTb.append!(loadTemplate(dataTypes, loadFunc, userName, password, startDate, endDate, dbname, tableName, filePath, loadType))
+    }
+    return infoTb
+}
+
+
+// bondMin
+// bondPriceMin数据
+def loadBond1M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("bond1M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "bond1M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadBond3M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("bond3M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "bond3M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadBond5M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("bond5M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "bond5M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadBond15M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("bond15M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "bond15M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadBond30M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("bond30M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "bond30M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadBond60M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("bond60M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "bond60M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLBond1_5Min
+ * @Brief: Import DataYes data using loadTLBond1_5Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tbnames: Three destination table names, in ascending bar interval order.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEquity
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLBond1_5Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", ["bar1", "bar3", "bar5"], "/data/tl", "batch")
+ */
+def loadTLBond1_5Min(userName, password, startDate, endDate, dbname, tbnames, mutable filePath, loadType){
+    validateMinuteBarTableNames(tbnames, "1, 3, and 5")
+    dataTypes = ["bond1M","bond3M","bond5M"]
+    loadFuncs = [loadBond1M,loadBond3M,loadBond5M]
+    infoTb = table(1:0,[`msg],[STRING])
+    for(i in 0..2){
+        loadFunc = [loadFuncs[i]]
+        tableName = tbnames[i]
+        filePath = string(i) + filePath
+        infoTb.append!(loadTemplate(dataTypes, loadFunc, userName, password, startDate, endDate, dbname, tableName, filePath, loadType))
+    }
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLBond15_60Min
+ * @Brief: Import DataYes data using loadTLBond15_60Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tbnames: Three destination table names, in ascending bar interval order.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEquity
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLBond15_60Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", ["bar1", "bar3", "bar5"], "/data/tl", "batch")
+ */
+def loadTLBond15_60Min(userName, password, startDate, endDate, dbname, tbnames, mutable filePath, loadType){
+    validateMinuteBarTableNames(tbnames, "15, 30, and 60")
+    dataTypes = ["bond15M","bond30M","bond60M"]
+    loadFuncs = [loadBond15M,loadBond30M,loadBond60M]
+    infoTb = table(1:0,[`msg],[STRING])
+    for(i in 0..2){
+        loadFunc = [loadFuncs[i]]
+        tableName = tbnames[i]
+        filePath = string(i) + filePath
+        infoTb.append!(loadTemplate(dataTypes, loadFunc, userName, password, startDate, endDate, dbname, tableName, filePath, loadType))
+    }
+    return infoTb
+}
+
+
+// idxPriceMin数据
+def loadIdx1M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("idx1M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "idx1M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadIdx3M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("idx3M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "idx3M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadIdx5M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("idx5M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "idx5M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadIdx15M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("idx15M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "idx15M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadIdx30M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("idx30M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "idx30M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+def loadIdx60M(mutable filePath, loadDate, dbname, tableName, mutable infoTb, totalFilesMap, dataRange = "all"){
+    tb = loadCsvToTable("idx60M", dataRange , filePath, loadDate, infoTb, totalFilesMap, delimiter = "\t")
+    tableToDdb(tb, "idx60M", loadDate, dbname, tableName, infoTb, exchange = "all", isSplit = false)
+}
+
+/*
+ * @FunctionName: loadTLIdx1_5Min
+ * @Brief: Import DataYes data using loadTLIdx1_5Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tbnames: Three destination table names, in ascending bar interval order.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEquity
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLIdx1_5Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", ["bar1", "bar3", "bar5"], "/data/tl", "batch")
+ */
+def loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, mutable filePath, loadType){
+    validateMinuteBarTableNames(tbnames, "1, 3, and 5")
+    dataTypes = ["idx1M","idx3M","idx5M"]
+    loadFuncs = [loadIdx1M,loadIdx3M,loadIdx5M]
+    infoTb = table(1:0,[`msg],[STRING])
+    for(i in 0..2){
+        loadFunc = [loadFuncs[i]]
+        tableName = tbnames[i]
+        filePath = string(i) + filePath
+        infoTb.append!(loadTemplate(dataTypes, loadFunc, userName, password, startDate, endDate, dbname, tableName, filePath, loadType))
+    }
+    return infoTb
+}
+
+/*
+ * @FunctionName: loadTLIdx15_60Min
+ * @Brief: Import DataYes data using loadTLIdx15_60Min; create the destination table when absent.
+ * @Param: userName: DolphinDB user name with permission to create and write the target tables.
+ * @Param: password: Password for the DolphinDB user.
+ * @Param: startDate: First date to import, as a DATE scalar; inclusive.
+ * @Param: endDate: Last date to import, as a DATE scalar; inclusive.
+ * @Param: dbname: DFS database path for the imported data.
+ * @Param: tbnames: Three destination table names, in ascending bar interval order.
+ * @Param: filePath: Local directory containing the DataYes source files or ZIP archives. Extracted files are removed after import.
+ * @Param: loadType: Import mode label: "batch" for historical imports or "daily" for daily imports. Pass the requested dates explicitly.
+ * @Return: A table with a STRING column named msg containing import log messages.
+ * @SampleUsage:
+ *   use ImportTLData::loadTLEquity
+ *   // Load the zip plugin before importing compressed data.
+ *   loadTLIdx15_60Min("admin", "<password>", 2023.02.06, 2023.02.06,
+ *       "dfs://ImportTLDataExample", ["bar1", "bar3", "bar5"], "/data/tl", "batch")
+ */
+def loadTLIdx15_60Min(userName, password, startDate, endDate, dbname, tbnames, mutable filePath, loadType){
+    validateMinuteBarTableNames(tbnames, "15, 30, and 60")
+    dataTypes = ["idx15M","idx30M","idx60M"]
+    loadFuncs = [loadIdx15M,loadIdx30M,loadIdx60M]
+    infoTb = table(1:0,[`msg],[STRING])
+    for(i in 0..2){
+        loadFunc = [loadFuncs[i]]
+        tableName = tbnames[i]
+        filePath = string(i) + filePath
+        infoTb.append!(loadTemplate(dataTypes, loadFunc, userName, password, startDate, endDate, dbname, tableName, filePath, loadType))
+    }
+    return infoTb
+}

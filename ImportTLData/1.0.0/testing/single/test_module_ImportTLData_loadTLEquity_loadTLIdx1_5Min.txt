@@ -1,0 +1,388 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLEquity
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_prepare"
+login("admin", "123456")
+
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_Idx1_5Min"
+tbnames = ["idx1M", "idx3M", "idx5M"]
+filePath = DATA_DIR + "/TLData/TLDataIdx1_5Min/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_num_of_args_less_than_8", syntaxError = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_num_of_args_more_than_8", syntaxError = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, loadType, "sz")
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+try { deleteUser("tlIdxMinUser1") } catch(err) { print(err) }
+go
+
+createUser("tlIdxMinUser1", "123456")
+
+loadTLIdx1_5Min("tlIdxMinUser1", "123456", startDate, endDate, dbname, tbnames, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_restore_admin"
+login("admin", "123456")
+try { deleteUser("tlIdxMinUser1") } catch(err) { print(err) }
+
+
+// Date range
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_endDate_less_than_startDate", exception = 1
+loadTLIdx1_5Min(userName, password, 2023.02.06, 2023.02.05, dbname, tbnames, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_date_range_without_trade_date", exception = 1
+loadTLIdx1_5Min(userName, password, 2023.02.04, 2023.02.04, dbname, tbnames, filePath, loadType)
+
+
+// tbnames
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_tbnames_less_than_3", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, ["idx1M", "idx3M"], filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_tbnames_more_than_3", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, ["idx1M", "idx3M", "idx5M", "extra"], filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_tbnames_contains_empty_name", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, ["idx1M", "", "idx5M"], filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_tbnames_mixed_tuple", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, ("idx1M", 1, "idx5M"), filePath, loadType)
+
+
+// filePath
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_filePath_NULL", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, NULL, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_filePath_date", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, 2023.02.06, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_filePath_string_vector", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, [filePath], loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_filePath_unexists", exception = 1
+loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, "/unexists", loadType)
+
+
+// Source files
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_missing_1M_file", exception = 1
+// On 20230216, only valid 3M and 5M files exist.
+// No idx_pricemin20230216.txt or corresponding ZIP archive.
+loadTLIdx1_5Min(userName, password, 2023.02.16, 2023.02.16, dbname, tbnames, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_missing_3M_file", exception = 1
+// On 20230217, only valid 1M and 5M files exist.
+// No idx_price03min20230217.txt or corresponding ZIP archive.
+loadTLIdx1_5Min(userName, password, 2023.02.17, 2023.02.17, dbname, tbnames, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_missing_5M_file", exception = 1
+// On 20230220, only valid 1M and 3M files exist.
+// No idx_price05min20230220.txt or corresponding ZIP archive.
+loadTLIdx1_5Min(userName, password, 2023.02.20, 2023.02.20, dbname, tbnames, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_filePath_invalid_content", exception = 1
+// Invalid binary content in idx_pricemin20230202.txt.
+// The 3M and 5M files are valid and nonempty.
+loadTLIdx1_5Min(userName, password, 2023.02.02, 2023.02.02, dbname, tbnames, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_filePath_schema_not_match", exception = 1
+// Missing columns in idx_pricemin20230201.txt.
+// The 3M and 5M files are valid and nonempty.
+loadTLIdx1_5Min(userName, password, 2023.02.01, 2023.02.01, dbname, tbnames, filePath, loadType)
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_filePath_colType_not_match", exception = 1
+// All 13 columns are present in idx_pricemin20230221.txt.
+// closeprice contains invalid numeric text.
+// The 3M and 5M files are valid and nonempty.
+// loadTLIdx1_5Min(userName, password, 2023.02.21, 2023.02.21, dbname, tbnames, filePath, loadType)
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_empty_1M_file", exception = 1
+// Zero-byte idx_pricemin20230209.txt.
+// The 3M and 5M files are valid and nonempty.
+loadTLIdx1_5Min(userName, password, 2023.02.09, 2023.02.09, dbname, tbnames, filePath, loadType)
+
+
+// loadType
+// Invalid values are expected to raise exceptions.
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_loadType_NULL", exception = 1
+// loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, NULL)
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_loadType_int", exception = 1
+// loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, 1)
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_loadType_string_vector", exception = 1
+// loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, ["batch"])
+
+// @testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_loadType_unsupported_value", exception = 1
+// loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, "bat")
+
+
+// Single-day import
+// On 20230206, prepare 99 distinct records in each source file:
+// idx_pricemin20230206.txt
+// idx_price03min20230206.txt
+// idx_price05min20230206.txt
+// datadate must match the file date.
+// Keep ZIP archives available for repeated imports.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 99
+assert 2, re3.size() == 99
+assert 3, re5.size() == 99
+assert 4, all(date(re1.tradeTime) == startDate)
+assert 5, all(date(re3.tradeTime) == startDate)
+assert 6, all(date(re5.tradeTime) == startDate)
+
+
+// Multi-day import
+// On 20230207, prepare another 99 distinct records per source file.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIdx1_5Min(userName, password, 2023.02.06, 2023.02.07, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 198
+assert 2, re3.size() == 198
+assert 3, re5.size() == 198
+
+
+// Repeated import replaces data for the imported date.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_reimport_same_date"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, "batch")
+
+before1 = select * from loadTable(dbname, tbnames[0]) order by ticker, tradeTime
+before3 = select * from loadTable(dbname, tbnames[1]) order by ticker, tradeTime
+before5 = select * from loadTable(dbname, tbnames[2]) order by ticker, tradeTime
+
+r = loadTLIdx1_5Min(userName, password, startDate, endDate, dbname, tbnames, filePath, "batch")
+
+after1 = select * from loadTable(dbname, tbnames[0]) order by ticker, tradeTime
+after3 = select * from loadTable(dbname, tbnames[1]) order by ticker, tradeTime
+after5 = select * from loadTable(dbname, tbnames[2]) order by ticker, tradeTime
+
+assert 1, before1.size() == 99
+assert 2, before3.size() == 99
+assert 3, before5.size() == 99
+assert 4, each(eqObj, before1.values(), after1.values())
+assert 5, each(eqObj, before3.values(), after3.values())
+assert 6, each(eqObj, before5.values(), after5.values())
+
+
+// Reimporting one date preserves other dates.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_reimport_preserves_other_date"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIdx1_5Min(userName, password, 2023.02.06, 2023.02.07, dbname, tbnames, filePath, "batch")
+r = loadTLIdx1_5Min(userName, password, 2023.02.06, 2023.02.06, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 198
+assert 2, re3.size() == 198
+assert 3, re5.size() == 198
+assert 4, (exec count(*) from re1 where date(tradeTime) = 2023.02.07) == 99
+assert 5, (exec count(*) from re3 where date(tradeTime) = 2023.02.07) == 99
+assert 6, (exec count(*) from re5 where date(tradeTime) = 2023.02.07) == 99
+
+
+// Data size
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20230210: one distinct record per source file.
+r = loadTLIdx1_5Min(userName, password, 2023.02.10, 2023.02.10, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 1
+assert 2, re3.size() == 1
+assert 3, re5.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20230213: 2000 distinct records per source file.
+r = loadTLIdx1_5Min(userName, password, 2023.02.13, 2023.02.13, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 2000
+assert 2, re3.size() == 2000
+assert 3, re5.size() == 2000
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_more_than_2000000_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20230214: 2100000 distinct records per source file.
+r = loadTLIdx1_5Min(userName, password, 2023.02.14, 2023.02.14, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 2100000
+assert 2, re3.size() == 2100000
+assert 3, re5.size() == 2100000
+
+
+// Concurrent imports on different dates.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_submitJob"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Initialize all three destination tables.
+loadTLIdx1_5Min(userName, password, 2023.02.10, 2023.02.10, dbname, tbnames, filePath, "batch")
+
+job3 = submitJob("loadTLIdx1_5Min_job3", "", loadTLIdx1_5Min, userName, password, 2023.02.14, 2023.02.14, dbname, tbnames, filePath, "batch")
+job2 = submitJob("loadTLIdx1_5Min_job2", "", loadTLIdx1_5Min, userName, password, 2023.02.13, 2023.02.13, dbname, tbnames, filePath, "batch")
+
+getJobReturn(job2, true)
+getJobReturn(job3, true)
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 2102001
+assert 2, re3.size() == 2102001
+assert 3, re5.size() == 2102001
+
+
+// Exact duplicate source records are removed.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20230227: 198 records per file.
+// Two identical copies of each of 99 distinct records.
+r = loadTLIdx1_5Min(userName, password, 2023.02.27, 2023.02.27, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 99
+assert 2, re3.size() == 99
+assert 3, re5.size() == 99
+
+
+// Different source values must not be removed as exact duplicates.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_same_ticker_time_different_closeprice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20230228: two records per file.
+// All source fields are identical except closeprice=10.125 and 10.25.
+r = loadTLIdx1_5Min(userName, password, 2023.02.28, 2023.02.28, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0]) order by closeprice
+re3 = select * from loadTable(dbname, tbnames[1]) order by closeprice
+re5 = select * from loadTable(dbname, tbnames[2]) order by closeprice
+
+assert 1, re1.size() == 2
+assert 2, re3.size() == 2
+assert 3, re5.size() == 2
+assert 4, all(re1.closeprice == [10.125, 10.25])
+assert 5, all(re3.closeprice == [10.125, 10.25])
+assert 6, all(re5.closeprice == [10.125, 10.25])
+
+
+// Zero volume and value are valid source values.
+
+@testing:case="test_module_ImportTLData_loadTLEquity_loadTLIdx1_5Min_zero_volume"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20230224: one valid record per file, volume=0 and value=0.
+r = loadTLIdx1_5Min(userName, password, 2023.02.24, 2023.02.24, dbname, tbnames, filePath, "batch")
+
+re1 = select * from loadTable(dbname, tbnames[0])
+re3 = select * from loadTable(dbname, tbnames[1])
+re5 = select * from loadTable(dbname, tbnames[2])
+
+assert 1, re1.size() == 1
+assert 2, re3.size() == 1
+assert 3, re5.size() == 1
+assert 4, re1.volume[0] == 0
+assert 5, re3.volume[0] == 0
+assert 6, re5.volume[0] == 0
+assert 7, re1.value[0] == 0
+assert 8, re3.value[0] == 0
+assert 9, re5.value[0] == 0
+

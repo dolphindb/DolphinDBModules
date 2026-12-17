@@ -1,0 +1,307 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/../../../plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLExtra
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_prepare"
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_sz_trade_stat"
+tableName = "tradeStat"
+filePath = DATA_DIR + "/TLData/TLDataSzTradeStat/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_num_of_args_less_than_8", syntaxError = 1
+loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_num_of_args_more_than_9", syntaxError = 1
+loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz", 1)
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("tlSzTradeStatUser1") } catch(err) { print(err) }
+go
+
+createUser("tlSzTradeStatUser1", "123456")
+
+loadTLSzTradeStat("tlSzTradeStatUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// Date range
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_endDate_less_than_startDate", exception = 1
+loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_date_range_without_trade_date", exception = 1
+loadTLSzTradeStat(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, loadType, "sz")
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_NULL", exception = 1
+loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, NULL, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_date", exception = 1
+loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_string_vector", exception = 1
+loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_unexists", exception = 1
+loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_missing_file", exception = 1
+// No 20230203/mdl_6_30_0.csv or corresponding ZIP archive.
+loadTLSzTradeStat(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_not_csv", exception = 1
+// Invalid content in 20230202/mdl_6_30_0.csv.
+loadTLSzTradeStat(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_schema_not_match", exception = 1
+// Missing columns in 20230201/mdl_6_30_0.csv.
+loadTLSzTradeStat(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_filePath_colType_not_match", exception = 1
+// Invalid numeric text in the Turnover column.
+// All 12 source columns are present.
+// loadTLSzTradeStat(userName, password, 2023.02.16, 2023.02.16, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_empty_file", exception = 1
+// Zero-byte 20230209/mdl_6_30_0.csv.
+loadTLSzTradeStat(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, loadType, "sz")
+
+
+// loadType
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_loadType_NULL", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, NULL, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_loadType_int", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, 1, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_loadType_string_vector", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"], "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_loadType_unsupported_value", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, "bat", "sz")
+
+
+// exchange
+// These cases verify the expected parameter validation.
+// https://dolphindb1.atlassian.net/browse/DLPHNDBMDL-189
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_exchange_NULL", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, NULL)
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_exchange_int", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, 1)
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_exchange_string_vector", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, ["sz"])
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_exchange_unsupported_value", exception = 1
+// loadTLSzTradeStat(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "hello")
+
+
+// Date before the source mapping exists
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_before_supported_date", exception = 1
+loadTLSzTradeStat(userName, password, 2016.05.06, 2016.05.06, dbname, tableName, filePath, loadType, "sz")
+
+
+// Single-day / multi-day imports
+// Prepare 99 distinct records per day.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+assert 3, all(date(re.TradeTime) == 2023.02.06)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 1, re.size() == 99
+
+r = loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 2, re.size() == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "daily", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSzTradeStat(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+// Data size
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLSzTradeStat(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2000 distinct records in 20230213/mdl_6_30_0.csv.
+r = loadTLSzTradeStat(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_more_than_2000000_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2100000 distinct records in 20230214/mdl_6_30_0.csv.
+r = loadTLSzTradeStat(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2100000
+
+
+// Duplicate records
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 source records: two identical copies of each of 99 records.
+// LocalTime and SeqNo remain identical within each pair.
+r = loadTLSzTradeStat(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Zero statistics are valid.
+// 统计值为 0 的有效记录能否正常导入，并保留零值
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_zero_statistics"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One record with TurnNum=0, Volume=0, Turnover=0, StockNum=0.
+r = loadTLSzTradeStat(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.TurnNum[0] == 0
+assert 3, re.Volume[0] == 0
+assert 4, re.Turnover[0] == 0
+assert 5, re.StockNum[0] == 0
+
+
+// First supported trading date
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLSzTradeStat_first_supported_trade_date"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// The source mapping starts on 2016.05.07, a non-trading day.
+// 20160509/mdl_6_30_0.csv contains 99 distinct records.
+r = loadTLSzTradeStat(userName, password, 2016.05.09, 2016.05.09, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+assert 3, all(date(re.TradeTime) == 2016.05.09)
+

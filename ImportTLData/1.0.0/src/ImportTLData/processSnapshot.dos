@@ -1,0 +1,382 @@
+module ImportTLData::processSnapshot
+
+/*
+ * @Brief: Schemas and transformations for historical snapshot data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+// 处理从源文件字段映射到库表的字段的处理规则
+
+/**上交所 L2 盘后固定价格交易行情csv数据mdl_4_16_0.csv读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+*/
+/**返回上交所 L2 盘后固定价格交易行情csv数据mdl_4_16_0.csv的schema
+ *   example:
+schemaTB = schema4160()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+// def schema4160()
+// {
+// 	name = `TradeTime`SecurityID`ImageStatus`lastPrice`InstrumentStatus`NumTrades`TotalVolumeTrade `TotalValueTrade`TotalBidQty`TotalOfferQty`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawSellNumber`WithdrawSellAmount`Bid1_OrderQty`Bid1_NumOrders`Bid1_Orders50`Offer1_OrderQty`Offer1_NumOrders`Offer1_Orders50`LocalTime`SeqNo
+// 	typeString = `TIME`SYMBOL`INT`DOUBLE`SYMBOL`INT`LONG`DOUBLE`LONG`LONG`INT`DOUBLE`INT`DOUBLE`LONG`INT`STRING`LONG`INT`STRING`TIME`INT
+// 	return table(name, typeString)
+// }
+
+
+/**返回深交所L2快照行情csv数据mdl_6_28_0.csv，MarketData的schema
+ *   example:
+schemaTB = schema6280()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schema6280_1(){
+    name = `TradeTime`MDStreamID`SecurityID`SecurityIDSource`TradingPhaseCode`PreCloPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`LastPrice`OpenPrice`HighPrice`LowPrice`DifPrice1`DifPrice2`PE1`PE2`PreCloseIOPV`IOPV`TotalBidQty`WeightedAvgBidPx`TotalOfferQty`WeightedAvgOfferPx`UpLimitPx`DownLimitPx`OpenInt`OptPremiumRatio`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5`AskPrice6`AskVolume6`AskPrice7`AskVolume7`AskPrice8`AskVolume8`AskPrice9`AskVolume9`AskPrice10`AskVolume10`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`BidPrice6`BidVolume6`BidPrice7`BidVolume7`BidPrice8`BidVolume8`BidPrice9`BidVolume9`BidPrice10`BidVolume10`LocalTime`SeqNo
+    typeString = `TIME`INT`SYMBOL`INT`SYMBOL`DOUBLE`INT`LONG`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`TIME`INT
+    return table(name, typeString)
+}
+
+def schema6280_2(){
+    name = `TradeTime`MDStreamID`SecurityID`SecurityIDSource`TradingPhaseCode`PreCloPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`LastPrice`OpenPrice`HighPrice`LowPrice`DifPrice1`DifPrice2`PE1`PE2`PreCloseIOPV`IOPV`TotalBidQty`WeightedAvgBidPx`TotalOfferQty`WeightedAvgOfferPx`UpLimitPx`DownLimitPx`OpenInt`OptPremiumRatio`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5`AskPrice6`AskVolume6`AskPrice7`AskVolume7`AskPrice8`AskVolume8`AskPrice9`AskVolume9`AskPrice10`AskVolume10`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`BidPrice6`BidVolume6`BidPrice7`BidVolume7`BidPrice8`BidVolume8`BidPrice9`BidVolume9`BidPrice10`BidVolume10`NumOrdersB1`NumOrdersB2`NumOrdersB3`NumOrdersB4`NumOrdersB5`NumOrdersB6`NumOrdersB7`NumOrdersB8`NumOrdersB9`NumOrdersB10`NumOrdersS1`NumOrdersS2`NumOrdersS3`NumOrdersS4`NumOrdersS5`NumOrdersS6`NumOrdersS7`NumOrdersS8`NumOrdersS9`NumOrdersS10`LocalTime`SeqNo
+    typeString = `TIME`INT`SYMBOL`INT`SYMBOL`DOUBLE`INT`LONG`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`TIME`INT
+    return table(name, typeString)
+}
+
+def schemaSZMarketData(){
+    name =`TradeTime`SecurityID`PreCloPrice`OpenPrice`HighPrice`LowPrice`LastPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`OpenInt`PE1`PE2`EndofDayMaker`TotalOfferQty`WeightedAvgOfferPx`TotalBidQty`WeightedAvgBidPx`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5`AskPrice6`AskVolume6`AskPrice7`AskVolume7`AskPrice8`AskVolume8`AskPrice9`AskVolume9`AskPrice10`AskVolume10`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`BidPrice6`BidVolume6`BidPrice7`BidVolume7`BidPrice8`BidVolume8`BidPrice9`BidVolume9`BidPrice10`BidVolume10`LocalTime`SeqNo
+    typeString =
+`TIME`SYMBOL`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`SYMBOL`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`TIME`INT
+    return table(name,typeString)
+}
+
+
+
+/**返回深交所L2最优买卖价前50笔委托csv数据mdl_6_28_1.csv、mdl_6_28_2.csv的schema
+ *   example:
+schemaTB = schema6281()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schema6281(){
+    name = `TradeTime`SecurityID`ImageStatus`Side`NoPriceLevel`PrcLvlOperator`Price`Volume`NumOrders`NoOrders`OrderQty1`OrderQty2`OrderQty3`OrderQty4`OrderQty5`OrderQty6`OrderQty7`OrderQty8`OrderQty9`OrderQty10`OrderQty11`OrderQty12`OrderQty13`OrderQty14`OrderQty15`OrderQty16`OrderQty17`OrderQty18`OrderQty19`OrderQty20`OrderQty21`OrderQty22`OrderQty23`OrderQty24`OrderQty25`OrderQty26`OrderQty27`OrderQty28`OrderQty29`OrderQty30`OrderQty31`OrderQty32`OrderQty33`OrderQty34`OrderQty35`OrderQty36`OrderQty37`OrderQty38`OrderQty39`OrderQty40`OrderQty41`OrderQty42`OrderQty43`OrderQty44`OrderQty45`OrderQty46`OrderQty47`OrderQty48`OrderQty49`OrderQty50`LocalTime`SeqNo
+    typeString = `TIME`SYMBOL`INT`SYMBOL`INT`INT`DOUBLE`INT`INT`INT`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`TIME`INT
+    return table(name, typeString)
+}
+
+
+// 上交所债券行情快照
+def schema4200(){
+    name = `TradeTime`DataStatus`SecurityID`ImageStatus`PreCloPrice`OpenPrice`HighPrice`LowPrice`LastPrice`ClosePrice`TradingPhaseCode`NumTrades`TotalVolumeTrade`TotalValueTrade`TotalBidQty`WeightedAvgBidPx`TotalOfferQty`WeightedAvgOfferPx`WAvgPx`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawBuyMoney`WithdrawSellNumber`WithdrawSellAmount`WithdrawSellMoney`TotalBidNumber`TotalOfferNumber`MaxBidDur`MaxSellDur`BidNum`SellNum`BidPrice1`BidVolume1`NumOrdersB1`BidPrice2`BidVolume2`NumOrdersB2`BidPrice3`BidVolume3`NumOrdersB3`BidPrice4`BidVolume4`NumOrdersB4`BidPrice5`BidVolume5`NumOrdersB5`BidPrice6`BidVolume6`NumOrdersB6`BidPrice7`BidVolume7`NumOrdersB7`BidPrice8`BidVolume8`NumOrdersB8`BidPrice9`BidVolume9`NumOrdersB9`BidPrice10`BidVolume10`NumOrdersB10`AskPrice1`AskVolume1`NumOrdersS1`AskPrice2`AskVolume2`NumOrdersS2`AskPrice3`AskVolume3`NumOrdersS3`AskPrice4`AskVolume4`NumOrdersS4`AskPrice5`AskVolume5`NumOrdersS5`AskPrice6`AskVolume6`NumOrdersS6`AskPrice7`AskVolume7`NumOrdersS7`AskPrice8`AskVolume8`NumOrdersS8`AskPrice9`AskVolume9`NumOrdersS9`AskPrice10`AskVolume10`NumOrdersS10`LocalTime`SeqNo
+    typeString = `TIME`INT`SYMBOL`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`SYMBOL`INT`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`INT`LONG`DOUBLE`INT`LONG`DOUBLE`INT`INT`INT`INT`INT`INT`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`TIME`INT
+    return table(name,typeString)
+}
+
+
+// 上交所债券最优买卖前50
+def schema4220(){
+    name = `TradeTime`SecurityID`Side`Price`Volume`NumOrders`OrderQty1`OrderQty2`OrderQty3`OrderQty4`OrderQty5`OrderQty6`OrderQty7`OrderQty8`OrderQty9`OrderQty10`OrderQty11`OrderQty12`OrderQty13`OrderQty14`OrderQty15`OrderQty16`OrderQty17`OrderQty18`OrderQty19`OrderQty20`OrderQty21`OrderQty22`OrderQty23`OrderQty24`OrderQty25`OrderQty26`OrderQty27`OrderQty28`OrderQty29`OrderQty30`OrderQty31`OrderQty32`OrderQty33`OrderQty34`OrderQty35`OrderQty36`OrderQty37`OrderQty38`OrderQty39`OrderQty40`OrderQty41`OrderQty42`OrderQty43`OrderQty44`OrderQty45`OrderQty46`OrderQty47`OrderQty48`OrderQty49`OrderQty50`LocalTime`SeqNo
+    typeString = `TIME`SYMBOL`SYMBOL`DOUBLE`INT`INT`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`TIME`LONG
+    return table(name,typeString)
+}
+
+
+//深交所债券行情快照
+def schema6420(){
+    name = `TradeTime`MDStreamID`SecurityID`SecurityIDSource`TradingPhaseCode`PreCloPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`TradeType`LastPrice`OpenPrice`ClosePrice`HighPrice`LowPrice`WAvgPx`DifPrice1`DifPrice2`TotalBidQty`WeightedAvgBidPx`TotalOfferQty`WeightedAvgOfferPx`PreWAvgPx`WAvgPxChgBP`AuctionPrice`AuctionVolume`AuctionValue`BidPrice1`BidVolume1`NumOrdersB1`BidPrice2`BidVolume2`NumOrdersB2`BidPrice3`BidVolume3`NumOrdersB3`BidPrice4`BidVolume4`NumOrdersB4`BidPrice5`BidVolume5`NumOrdersB5`BidPrice6`BidVolume6`NumOrdersB6`BidPrice7`BidVolume7`NumOrdersB7`BidPrice8`BidVolume8`NumOrdersB8`BidPrice9`BidVolume9`NumOrdersB9`BidPrice10`BidVolume10`NumOrdersB10`AskPrice1`AskVolume1`NumOrdersS1`AskPrice2`AskVolume2`NumOrdersS2`AskPrice3`AskVolume3`NumOrdersS3`AskPrice4`AskVolume4`NumOrdersS4`AskPrice5`AskVolume5`NumOrdersS5`AskPrice6`AskVolume6`NumOrdersS6`AskPrice7`AskVolume7`NumOrdersS7`AskPrice8`AskVolume8`NumOrdersS8`AskPrice9`AskVolume9`NumOrdersS9`AskPrice10`AskVolume10`NumOrdersS10`SubTradPhase1`SubTradPhase2`SubTradPhase3`SubTradPhase4`SubTradPhase5`LocalTime`SeqNo
+    typeString = `TIME`INT`SYMBOL`INT`SYMBOL`DOUBLE`INT`LONG`DOUBLE`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`INT`DOUBLE`INT`DOUBLE`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`DOUBLE`LONG`LONG`CHAR`CHAR`CHAR`CHAR`CHAR`TIME`INT
+    return table(name,typeString)
+}
+
+
+//深交所债券最优买卖前50
+def schema6470(){
+    name = `TradeTime`SecurityID`Side`Price`NoOrders`OrderQty1`OrderQty2`OrderQty3`OrderQty4`OrderQty5`OrderQty6`OrderQty7`OrderQty8`OrderQty9`OrderQty10`OrderQty11`OrderQty12`OrderQty13`OrderQty14`OrderQty15`OrderQty16`OrderQty17`OrderQty18`OrderQty19`OrderQty20`OrderQty21`OrderQty22`OrderQty23`OrderQty24`OrderQty25`OrderQty26`OrderQty27`OrderQty28`OrderQty29`OrderQty30`OrderQty31`OrderQty32`OrderQty33`OrderQty34`OrderQty35`OrderQty36`OrderQty37`OrderQty38`OrderQty39`OrderQty40`OrderQty41`OrderQty42`OrderQty43`OrderQty44`OrderQty45`OrderQty46`OrderQty47`OrderQty48`OrderQty49`OrderQty50`LocalTime`SeqNo
+
+    typeString = `TIME`SYMBOL`SYMBOL`DOUBLE`INT`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`TIME`INT
+    return table(name,typeString)
+}
+
+
+/**返回上交所L2快照行情csv数据MarketData.csv的schema
+ *   example:
+schemaTB = schemaMarketData()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schemaMarketData_1(){
+    name = `TradeTime`SecurityID`ImageStatus`PreCloPrice`OpenPrice`HighPrice`LowPrice`LastPrice`ClosePrice`TradingPhaseCode`NumTrades`TotalVolumeTrade`TotalValueTrade`TotalBidQty`WeightedAvgBidPx`AltWAvgBidPri`TotalOfferQty`WeightedAvgOfferPx`AltWAvgAskPri`ETFBuyNumber`ETFBuyAmount`ETFBuyMoney`ETFSellNumber`ETFSellAmount`ETFSellMoney`YieldToMatu`TotWarExNum`DownLimitPx`UpLimitPx`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawBuyMoney`WithdrawSellNumber`WithdrawSellAmount`WithdrawSellMoney`TotalBidNumber`TotalOfferNumber`MaxBidDur`MaxSellDur`BidNum`SellNum`IOPV`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5`AskPrice6`AskVolume6`AskPrice7`AskVolume7`AskPrice8`AskVolume8`AskPrice9`AskVolume9`AskPrice10`AskVolume10`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`BidPrice6`BidVolume6`BidPrice7`BidVolume7`BidPrice8`BidVolume8`BidPrice9`BidVolume9`BidPrice10`BidVolume10`LocalTime`SeqNo
+    typeString = `TIME`SYMBOL`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`SYMBOL`INT`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`LONG`DOUBLE`DOUBLE`INT`LONG`DOUBLE`INT`LONG`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`LONG`DOUBLE`INT`LONG`DOUBLE`INT`INT`INT`INT`INT`INT`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`TIME`INT
+    return table(name, typeString)
+}
+
+def schemaMarketData_2(){
+    name = `TradeTime`SecurityID`ImageStatus`PreCloPrice`OpenPrice`HighPrice`LowPrice`LastPrice`ClosePrice`TradingPhaseCode`NumTrades`TotalVolumeTrade`TotalValueTrade`TotalBidQty`WeightedAvgBidPx`AltWAvgBidPri`TotalOfferQty`WeightedAvgOfferPx`AltWAvgAskPri`ETFBuyNumber`ETFBuyAmount`ETFBuyMoney`ETFSellNumber`ETFSellAmount`ETFSellMoney`YieldToMatu`TotWarExNum`DownLimitPx`UpLimitPx`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawBuyMoney`WithdrawSellNumber`WithdrawSellAmount`WithdrawSellMoney`TotalBidNumber`TotalOfferNumber`MaxBidDur`MaxSellDur`BidNum`SellNum`IOPV`AskPrice1`AskVolume1`AskPrice2`AskVolume2`AskPrice3`AskVolume3`AskPrice4`AskVolume4`AskPrice5`AskVolume5`AskPrice6`AskVolume6`AskPrice7`AskVolume7`AskPrice8`AskVolume8`AskPrice9`AskVolume9`AskPrice10`AskVolume10`BidPrice1`BidVolume1`BidPrice2`BidVolume2`BidPrice3`BidVolume3`BidPrice4`BidVolume4`BidPrice5`BidVolume5`BidPrice6`BidVolume6`BidPrice7`BidVolume7`BidPrice8`BidVolume8`BidPrice9`BidVolume9`BidPrice10`BidVolume10`NumOrdersB1`NumOrdersB2`NumOrdersB3`NumOrdersB4`NumOrdersB5`NumOrdersB6`NumOrdersB7`NumOrdersB8`NumOrdersB9`NumOrdersB10`NumOrdersS1`NumOrdersS2`NumOrdersS3`NumOrdersS4`NumOrdersS5`NumOrdersS6`NumOrdersS7`NumOrdersS8`NumOrdersS9`NumOrdersS10`LocalTime`SeqNo
+    typeString = `TIME`SYMBOL`INT`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`SYMBOL`INT`LONG`DOUBLE`LONG`DOUBLE`DOUBLE`LONG`DOUBLE`DOUBLE`INT`LONG`DOUBLE`INT`LONG`DOUBLE`DOUBLE`DOUBLE`DOUBLE`DOUBLE`INT`LONG`DOUBLE`INT`LONG`DOUBLE`INT`INT`INT`INT`INT`INT`DOUBLE`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`DOUBLE`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`TIME`INT
+    return table(name, typeString)
+}
+
+
+/**返回上交所及深交所（2016.05.06前）L2最优买卖价前50笔委托csv数据OrderQueue.csv的schema
+ *   example:
+schemaTB = schemaOrderQueue()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schemaOrderQueue(){
+    name = `TradeTime`SecurityID`ImageStatus`Side`NoPriceLevel`PrcLvlOperator`Price`Volume`NumOrders`NoOrders`OrderQty1`OrderQty2`OrderQty3`OrderQty4`OrderQty5`OrderQty6`OrderQty7`OrderQty8`OrderQty9`OrderQty10`OrderQty11`OrderQty12`OrderQty13`OrderQty14`OrderQty15`OrderQty16`OrderQty17`OrderQty18`OrderQty19`OrderQty20`OrderQty21`OrderQty22`OrderQty23`OrderQty24`OrderQty25`OrderQty26`OrderQty27`OrderQty28`OrderQty29`OrderQty30`OrderQty31`OrderQty32`OrderQty33`OrderQty34`OrderQty35`OrderQty36`OrderQty37`OrderQty38`OrderQty39`OrderQty40`OrderQty41`OrderQty42`OrderQty43`OrderQty44`OrderQty45`OrderQty46`OrderQty47`OrderQty48`OrderQty49`OrderQty50`LocalTime`SeqNo
+    typeString = `TIME`SYMBOL`INT`SYMBOL`INT`INT`DOUBLE`INT`INT`INT`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`LONG`TIME`INT
+    return table(name, typeString)
+}
+
+
+/**上交所及深交所（2016.05.06前）L2最优买卖价前50笔委托csv数据OrderQueue.csv，读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+ *   example:
+loadDate = 2022.01.01
+t = ploadText(filename=csvPath, schema=schemaTB)
+tmp,n1,n2 = processOrderQueue(loadDate, t)
+ */
+def processOrderQueue(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    best50SellSH = select concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID,fixedLengthArrayVector(OrderQty1, OrderQty2, OrderQty3, OrderQty4, OrderQty5, OrderQty6, OrderQty7, OrderQty8, OrderQty9, OrderQty10, OrderQty11, OrderQty12, OrderQty13, OrderQty14, OrderQty15, OrderQty16,OrderQty17, OrderQty18, OrderQty19, OrderQty20, OrderQty21, OrderQty22, OrderQty23, OrderQty24, OrderQty25, OrderQty26, OrderQty27, OrderQty28, OrderQty29, OrderQty30, OrderQty31, OrderQty32, OrderQty33, OrderQty34, OrderQty35, OrderQty36, OrderQty37, OrderQty38, OrderQty39, OrderQty40, OrderQty41, OrderQty42, OrderQty43, OrderQty44, OrderQty45, OrderQty46, OrderQty47, OrderQty48, OrderQty49, OrderQty50) as OfferOrders
+                from t
+                where Side = `S
+                and isDuplicated([TradeTime, SecurityID, LocalTime, SeqNo],FIRST) = false
+
+
+    best50BuySH = select concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID,fixedLengthArrayVector(OrderQty1, OrderQty2, OrderQty3, OrderQty4, OrderQty5, OrderQty6, OrderQty7, OrderQty8, OrderQty9, OrderQty10, OrderQty11, OrderQty12, OrderQty13, OrderQty14, OrderQty15, OrderQty16, OrderQty17,OrderQty18, OrderQty19, OrderQty20, OrderQty21, OrderQty22, OrderQty23, OrderQty24, OrderQty25, OrderQty26, OrderQty27, OrderQty28, OrderQty29, OrderQty30, OrderQty31, OrderQty32, OrderQty33, OrderQty34, OrderQty35, OrderQty36, OrderQty37, OrderQty38, OrderQty39, OrderQty40, OrderQty41, OrderQty42, OrderQty43, OrderQty44, OrderQty45, OrderQty46, OrderQty47, OrderQty48, OrderQty49, OrderQty50) as BidOrders
+                from t
+                where Side = `B
+                and isDuplicated([TradeTime, SecurityID, LocalTime, SeqNo],FIRST) = false
+
+    t = select TradeTime, SecurityID,OfferOrders,BidOrders from lj(best50SellSH,best50BuySH,`TradeTime`SecurityID)
+    t,n2 = filterData(t, dataRange, "all")
+
+    return t,n1,n2
+}
+
+/**上交所L2快照行情csv数据MarketData.csv，读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+ */
+
+def processMarketData_1(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    names = `Market`TradeTime`MDStreamID`SecurityID`NumImageStatus`SecurityIDSource`TradingPhaseCode`PreCloPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`LastPrice`OpenPrice`HighPrice`LowPrice`ClosePrice`DifPrice1`DifPrice2`PE1`PE2`PreCloseIOPV`IOPV`TotalBidQty`WeightedAvgBidPx`TotalOfferQty`WeightedAvgOfferPx`UpLimitPx`DownLimitPx`OpenInt`OptPremiumRatio`OfferPrice`BidPrice`OfferOrderQty`BidOrderQty`BidNumOrders`OfferNumOrders`ETFBuyNumber`ETFBuyAmount`ETFBuyMoney`ETFSellNumber`ETFSellAmount`ETFSellMoney`YieldToMatu`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawBuyMoney`WithdrawSellNumber`WithdrawSellAmount`WithdrawSellMoney`TotalBidNumber`TotalOfferNumber`MaxBidDur`MaxSellDur`BidNum`SellNum
+    types = ["STRING","TIMESTAMP","INT","SYMBOL","INT","INT","SYMBOL","DOUBLE","INT","LONG","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","LONG","DOUBLE","LONG","DOUBLE","DOUBLE","DOUBLE","LONG","DOUBLE","DOUBLE[]","DOUBLE[]","LONG[]","LONG[]","LONG[]","LONG[]","INT","LONG","DOUBLE","INT","LONG","DOUBLE","DOUBLE","INT","LONG","DOUBLE","INT","LONG","DOUBLE","INT","INT","INT","INT","INT","INT"]
+    temp = table(1:0, names, types)
+    t = select 'sh' as Market, concatDateTime(loadDate, TradeTime) as TradeTime, int(NULL) as MDStreamID, SecurityID,
+    int(NULL) as SecurityIDSource, TradingPhaseCode, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, LastPrice, OpenPrice, HighPrice, LowPrice, ClosePrice, double(NULL) as DifPrice1, double(NULL) as DifPrice2, double(NULL) as PE1, double(NULL) as PE2, double(NULL) as PreCloseIOPV, IOPV, TotalBidQty, WeightedAvgBidPx, TotalOfferQty, WeightedAvgOfferPx, UpLimitPx, DownLimitPx, long(NULL) as OpenInt, double(NULL) as  OptPremiumRatio, fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6,AskPrice7,AskPrice8,AskPrice9,AskPrice10) as OfferPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrice, fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as OfferOrderQty, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidOrderQty,  ETFBuyNumber, ETFBuyAmount, ETFBuyMoney, ETFSellNumber, ETFSellAmount, ETFSellMoney, YieldToMatu, WithdrawBuyNumber, WithdrawBuyAmount, WithdrawBuyMoney, WithdrawSellNumber, WithdrawSellAmount, WithdrawSellMoney, TotalBidNumber, TotalOfferNumber, MaxBidDur, MaxSellDur, BidNum, SellNum, LocalTime, SeqNo from t
+    n2 = t.size()
+    t = unionAll(temp,t,byColName = true)
+
+    t,n2 = filterData(t, dataRange, "sh")
+    return t,n1,n2
+}
+
+def processMarketData_2(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    update t set TradingPhaseCode = TradingPhaseCode.trim()
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t = select 'sh' as Market, concatDateTime(loadDate, TradeTime) as TradeTime, int(NULL) as MDStreamID, SecurityID,int(NULL) as SecurityIDSource, ImageStatus as NumImageStatus,TradingPhaseCode, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, LastPrice, OpenPrice, HighPrice, LowPrice, ClosePrice, double(NULL) as DifPrice1, double(NULL) as DifPrice2, double(NULL) as PE1, double(NULL) as PE2, double(NULL) as PreCloseIOPV, IOPV, TotalBidQty, WeightedAvgBidPx, TotalOfferQty, WeightedAvgOfferPx, UpLimitPx, DownLimitPx, long(NULL) as OpenInt, double(NULL) as  OptPremiumRatio, fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6,AskPrice7,AskPrice8,AskPrice9,AskPrice10) as OfferPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrice, fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as OfferOrderQty, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidOrderQty, fixedLengthArrayVector(NumOrdersB1,NumOrdersB2,NumOrdersB3,NumOrdersB4,NumOrdersB5,NumOrdersB6,NumOrdersB7,NumOrdersB8,NumOrdersB9,NumOrdersB10) as BidNumOrders, fixedLengthArrayVector(NumOrdersS1,NumOrdersS2,NumOrdersS3,NumOrdersS4,NumOrdersS5,NumOrdersS6,NumOrdersS7,NumOrdersS8,NumOrdersS9,NumOrdersS10) as OfferNumOrders, ETFBuyNumber, ETFBuyAmount, ETFBuyMoney, ETFSellNumber, ETFSellAmount, ETFSellMoney, YieldToMatu, WithdrawBuyNumber, WithdrawBuyAmount, WithdrawBuyMoney, WithdrawSellNumber, WithdrawSellAmount, WithdrawSellMoney, TotalBidNumber, TotalOfferNumber, MaxBidDur, MaxSellDur, BidNum, SellNum, LocalTime, SeqNo from t
+    n2 = t.size()
+    update t set NumImageStatus=2 where NumImageStatus=3
+
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+// 上交所债券行情快照
+def process4200(dateFile, mutable t, dataRange){
+    n1 = t.size()
+    update t set AltWAvgAskPri =double(NULL)
+    update t set AltWAvgBidPri = double(NULL)
+    update t set DownLimitPx = double(NULL)
+    update t set ETFBuyNumber = int(NULL)
+    update t set ETFBuyAmount = long(NULL)
+    update t set ETFBuyMoney = double(NULL)
+    update t set ETFSellNumber = int(NULL)
+    update t set ETFSellAmount = long(NULL)
+    update t set ETFSellMoney = double(NULL)
+    update t set IOPV = double(NULL)
+    update t set TotWarExNum = double(NULL)
+    update t set UpLimitPx = double(NULL)
+    update t set YieldToMatu = double(NULL)
+    update t set TradingPhaseCode = TradingPhaseCode.trim()
+
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t = select 'sh' as Market, concatDateTime(loadDate, TradeTime) as TradeTime, int(NULL) as MDStreamID, SecurityID,int(NULL) as SecurityIDSource, ImageStatus as NumImageStatus,TradingPhaseCode, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, LastPrice, OpenPrice, HighPrice, LowPrice, ClosePrice, double(NULL) as DifPrice1, double(NULL) as DifPrice2, double(NULL) as PE1, double(NULL) as PE2, double(NULL) as PreCloseIOPV, double(NULL) as IOPV, TotalBidQty, WeightedAvgBidPx, TotalOfferQty, WeightedAvgOfferPx, double(NULL) as UpLimitPx, double(NULL) as DownLimitPx, long(NULL) as OpenInt, double(NULL) as  OptPremiumRatio, fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6,AskPrice7,AskPrice8,AskPrice9,AskPrice10) as OfferPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrice, fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as OfferOrderQty, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidOrderQty, fixedLengthArrayVector(NumOrdersB1,NumOrdersB2,NumOrdersB3,NumOrdersB4,NumOrdersB5,NumOrdersB6,NumOrdersB7,NumOrdersB8,NumOrdersB9,NumOrdersB10) as BidNumOrders, fixedLengthArrayVector(NumOrdersS1,NumOrdersS2,NumOrdersS3,NumOrdersS4,NumOrdersS5,NumOrdersS6,NumOrdersS7,NumOrdersS8,NumOrdersS9,NumOrdersS10) as OfferNumOrders, ETFBuyNumber, ETFBuyAmount, ETFBuyMoney, ETFSellNumber, ETFSellAmount, ETFSellMoney, double(NULL) as YieldToMatu, WithdrawBuyNumber, WithdrawBuyAmount, WithdrawBuyMoney, WithdrawSellNumber, WithdrawSellAmount, WithdrawSellMoney, TotalBidNumber, TotalOfferNumber, MaxBidDur, MaxSellDur, BidNum, SellNum, LocalTime, SeqNo from t
+    n2 = t.size()
+    update t set NumImageStatus=2 where NumImageStatus=3
+
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+// 上交所债券最优买卖盘前50
+def process4220(dateFile, mutable t, dataRange = "cb"){
+    n1 = t.size()
+    update t set ImageStatus = int(NULL)
+    update t set NoOrders = int(NULL)
+    update t set NoPriceLevel = int(NULL)
+    update t set PrcLvlOperator = int(NULL)
+
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    best50SellSH = select concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID,fixedLengthArrayVector(OrderQty1, OrderQty2, OrderQty3, OrderQty4, OrderQty5, OrderQty6, OrderQty7, OrderQty8, OrderQty9, OrderQty10, OrderQty11, OrderQty12, OrderQty13, OrderQty14, OrderQty15, OrderQty16, OrderQty17, OrderQty18, OrderQty19, OrderQty20, OrderQty21, OrderQty22, OrderQty23, OrderQty24, OrderQty25, OrderQty26, OrderQty27, OrderQty28, OrderQty29, OrderQty30, OrderQty31, OrderQty32, OrderQty33, OrderQty34, OrderQty35, OrderQty36, OrderQty37, OrderQty38, OrderQty39, OrderQty40, OrderQty41, OrderQty42, OrderQty43, OrderQty44, OrderQty45, OrderQty46, OrderQty47, OrderQty48, OrderQty49, OrderQty50) as OfferOrders
+            from t
+            where Side = `S
+            and isDuplicated([TradeTime, SecurityID, LocalTime, SeqNo],FIRST) = false
+
+
+    best50BuySH = select concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID,fixedLengthArrayVector(OrderQty1, OrderQty2, OrderQty3, OrderQty4, OrderQty5, OrderQty6, OrderQty7, OrderQty8, OrderQty9, OrderQty10, OrderQty11, OrderQty12, OrderQty13, OrderQty14, OrderQty15, OrderQty16, OrderQty17, OrderQty18, OrderQty19, OrderQty20, OrderQty21, OrderQty22, OrderQty23, OrderQty24, OrderQty25, OrderQty26, OrderQty27, OrderQty28, OrderQty29, OrderQty30, OrderQty31, OrderQty32, OrderQty33, OrderQty34, OrderQty35, OrderQty36, OrderQty37, OrderQty38, OrderQty39, OrderQty40, OrderQty41, OrderQty42, OrderQty43, OrderQty44, OrderQty45, OrderQty46, OrderQty47, OrderQty48, OrderQty49, OrderQty50) as BidOrders
+            from t
+            where Side = `B
+            and isDuplicated([TradeTime, SecurityID, LocalTime, SeqNo],FIRST) = false
+
+
+    t = select TradeTime, SecurityID,OfferOrders,BidOrders from lj(best50SellSH,best50BuySH,`TradeTime`SecurityID)
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+
+//深交所债券行情快照
+def process6420(dateFile, mutable t, dataRange = "all"){
+    n1 = t.size()
+    update t set PE1 = double(NULL)
+    update t set PE2 = double(NULL)
+    update t set PreCloseIOPV = double(NULL)
+    update t set IOPV = double(NULL)
+    update t set UpLimitPx = double(NULL)
+    update t set DownLimitPx = double(NULL)
+    update t set OpenInt = long(NULL)
+    update t set OptPremiumRatio  = double(NULL)
+    update t set TradingPhaseCode = TradingPhaseCode.trim()
+
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t = select 'sz' as Market, concatDateTime(loadDate, TradeTime) as TradeTime, MDStreamID, SecurityID, SecurityIDSource, TradingPhaseCode, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, LastPrice, OpenPrice, HighPrice, LowPrice, LastPrice as ClosePrice, DifPrice1, DifPrice2, PE1, PE2, double(NULL) as PreCloseIOPV, IOPV, TotalBidQty, WeightedAvgBidPx,  TotalOfferQty, WeightedAvgOfferPx, UpLimitPx, DownLimitPx, OpenInt, OptPremiumRatio, fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6, AskPrice7,AskPrice8,AskPrice9,AskPrice10) as OfferPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrice, fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as OfferOrderQty, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidOrderQty, fixedLengthArrayVector(NumOrdersB1,NumOrdersB2,NumOrdersB3,NumOrdersB4,NumOrdersB5,NumOrdersB6,NumOrdersB7,NumOrdersB8,NumOrdersB9,NumOrdersB10) as BidNumOrders, fixedLengthArrayVector(NumOrdersS1,NumOrdersS2,NumOrdersS3,NumOrdersS4,NumOrdersS5,NumOrdersS6,NumOrdersS7,NumOrdersS8,NumOrdersS9,NumOrdersS10) as OfferNumOrders, int(NULL) as ETFBuyNumber, long(NULL) as ETFBuyAmount, double(NULL) as ETFBuyMoney, int(NULL) as ETFSellNumber, long(NULL) as ETFSellAmount, double(NULL) as ETFSellMoney, double(NULL) as YieldToMatu, int(NULL) as WithdrawBuyNumber, long(NULL) as WithdrawBuyAmount, double(NULL) as WithdrawBuyMoney, int(NULL) as WithdrawSellNumber, long(NULL) as WithdrawSellAmount, double(NULL) as WithdrawSellMoney, int(NULL) as TotalBidNumber, int(NULL) as TotalOfferNumber, int(NULL) as MaxBidDur, int(NULL) as MaxSellDur, int(NULL) as BidNum, int(NULL) as SellNum, LocalTime, SeqNo from t
+    n2 = t.size()
+
+    // 根据参数筛选出可转债数据
+    // convertible Bond
+    // 123  124 127 128
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}
+
+// 深交所债券最优买卖盘前50
+def process6470(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    update t set ImageStatus = int(NULL)
+    update t set NoPriceLevel = int(NULL)
+    update t set PrcLvlOperator = int(NULL)
+    update t set NumOrders = int(NULL)
+    update t set Volume = int(NULL)
+
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    best50SellSH = select concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID,fixedLengthArrayVector(OrderQty1, OrderQty2, OrderQty3, OrderQty4, OrderQty5, OrderQty6, OrderQty7, OrderQty8, OrderQty9, OrderQty10, OrderQty11, OrderQty12, OrderQty13, OrderQty14, OrderQty15, OrderQty16, OrderQty17, OrderQty18, OrderQty19, OrderQty20, OrderQty21, OrderQty22, OrderQty23, OrderQty24, OrderQty25, OrderQty26, OrderQty27, OrderQty28, OrderQty29, OrderQty30, OrderQty31, OrderQty32, OrderQty33, OrderQty34, OrderQty35, OrderQty36, OrderQty37, OrderQty38, OrderQty39, OrderQty40, OrderQty41, OrderQty42, OrderQty43, OrderQty44, OrderQty45, OrderQty46, OrderQty47, OrderQty48, OrderQty49, OrderQty50) as OfferOrders
+        from t
+        where Side = `S
+        and isDuplicated([TradeTime, SecurityID, LocalTime, SeqNo],FIRST) = false
+
+    best50BuySH = select concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID,fixedLengthArrayVector(OrderQty1, OrderQty2, OrderQty3, OrderQty4, OrderQty5, OrderQty6, OrderQty7, OrderQty8, OrderQty9, OrderQty10, OrderQty11, OrderQty12, OrderQty13, OrderQty14, OrderQty15, OrderQty16, OrderQty17, OrderQty18, OrderQty19, OrderQty20, OrderQty21, OrderQty22, OrderQty23, OrderQty24, OrderQty25, OrderQty26, OrderQty27, OrderQty28, OrderQty29, OrderQty30, OrderQty31, OrderQty32, OrderQty33, OrderQty34, OrderQty35, OrderQty36, OrderQty37, OrderQty38, OrderQty39, OrderQty40, OrderQty41, OrderQty42, OrderQty43, OrderQty44, OrderQty45, OrderQty46, OrderQty47, OrderQty48, OrderQty49, OrderQty50) as BidOrders
+        from t
+        where Side = `B
+        and isDuplicated([TradeTime, SecurityID, LocalTime, SeqNo],FIRST) = false
+
+    t = select TradeTime, SecurityID,OfferOrders,BidOrders from lj(best50SellSH,best50BuySH,`TradeTime`SecurityID)
+    n2 = t.size()
+
+    if(dataRange == "cb")
+    {
+        t = select * from t where (securityID like "123%" or securityID like "124%" or securityID like "127%" or securityID like "128%")
+        n2 = t.size()
+    }
+    return t,n1,n2
+}
+
+/**入库前添加上交所有而通联没有的字段以及对字段重新排序
+  *   @Para1:内存表对象
+ *   example:
+t = ploadText(filename=csvPath, schema=schemaTB)
+tmp = process6281(t)
+ */
+def processBeforeAppend(mutable t) {
+    tradePhaseCodes = t["TradingPhaseCode"]
+    rename!(t, "TradingPhaseCode", "InstrumentStatus")
+    t["InstrumentStatus"] = string(NULL)
+    t["AvgPx"] = double(NULL)
+        t["ClosePx"] = double(NULL)
+        t["MsgSeqNum"] = int(NULL)
+    t["SendingTime"] = long(NULL)
+        t["WarLowerPx"] = double(NULL)
+        t["TradingPhaseCode"] = tradePhaseCodes
+        t["NumImageStatus"] = int(NULL)
+
+        return t
+}
+
+
+/**深交所L2最优买卖价前50笔委托csv数据mdl_6_28_1.csv、mdl_6_28_2.csv，读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+ *   example:
+loadDate = 2022.01.01
+t = ploadText(filename=csvPath, schema=schemaTB)
+tmp,n1,n2 = process6281(loadDate, t)
+ */
+def process6281(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t = select concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID,ImageStatus as NumImageStatus, fixedLengthArrayVector(OrderQty1, OrderQty2, OrderQty3, OrderQty4, OrderQty5, OrderQty6, OrderQty7, OrderQty8, OrderQty9, OrderQty10, OrderQty11, OrderQty12, OrderQty13, OrderQty14, OrderQty15, OrderQty16, OrderQty17, OrderQty18, OrderQty19, OrderQty20, OrderQty21, OrderQty22, OrderQty23, OrderQty24, OrderQty25, OrderQty26, OrderQty27, OrderQty28, OrderQty29, OrderQty30, OrderQty31, OrderQty32, OrderQty33, OrderQty34, OrderQty35, OrderQty36, OrderQty37, OrderQty38, OrderQty39, OrderQty40, OrderQty41, OrderQty42, OrderQty43, OrderQty44, OrderQty45, OrderQty46, OrderQty47, OrderQty48, OrderQty49, OrderQty50) as OfferOrders from t
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}
+
+/**深交所L2快照行情csv数据mdl_6_28_0.csv，MarketData.csv读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+ */
+def process6280_1(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    names = `Market`TradeTime`MDStreamID`SecurityID`NumImageStatus`SecurityIDSource`TradingPhaseCode`PreCloPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`LastPrice`OpenPrice`HighPrice`LowPrice`ClosePrice`DifPrice1`DifPrice2`PE1`PE2`PreCloseIOPV`IOPV`TotalBidQty`WeightedAvgBidPx`TotalOfferQty`WeightedAvgOfferPx`UpLimitPx`DownLimitPx`OpenInt`OptPremiumRatio`OfferPrice`BidPrice`OfferOrderQty`BidOrderQty`BidNumOrders`OfferNumOrders`ETFBuyNumber`ETFBuyAmount`ETFBuyMoney`ETFSellNumber`ETFSellAmount`ETFSellMoney`YieldToMatu`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawBuyMoney`WithdrawSellNumber`WithdrawSellAmount`WithdrawSellMoney`TotalBidNumber`TotalOfferNumber`MaxBidDur`MaxSellDur`BidNum`SellNum
+    types = ["STRING","TIMESTAMP","INT","SYMBOL","INT","INT","SYMBOL","DOUBLE","INT","LONG","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","LONG","DOUBLE","LONG","DOUBLE","DOUBLE","DOUBLE","LONG","DOUBLE","DOUBLE[]","DOUBLE[]","LONG[]","LONG[]","LONG[]","LONG[]","INT","LONG","DOUBLE","INT","LONG","DOUBLE","DOUBLE","INT","LONG","DOUBLE","INT","LONG","DOUBLE","INT","INT","INT","INT","INT","INT"]
+    temp = table(1:0, names, types)
+    t = select 'sz' as Market, concatDateTime(loadDate, TradeTime) as TradeTime, SecurityID, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, LastPrice, OpenPrice, HighPrice, LowPrice, LastPrice as ClosePrice, PE1, PE2, TotalBidQty, WeightedAvgBidPx, TotalOfferQty, WeightedAvgOfferPx, UpLimitPx, DownLimitPx, OpenInt, OptPremiumRatio, fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6, AskPrice7,AskPrice8,AskPrice9,AskPrice10) as OfferPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrice, fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as OfferOrderQty, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidOrderQty, int(NULL) as ETFBuyNumber, long(NULL) as ETFBuyAmount, double(NULL) as ETFBuyMoney, int(NULL) as ETFSellNumber, long(NULL) as ETFSellAmount, double(NULL) as ETFSellMoney, double(NULL) as YieldToMatu, int(NULL) as WithdrawBuyNumber, long(NULL) as WithdrawBuyAmount, double(NULL) as WithdrawBuyMoney, int(NULL) as WithdrawSellNumber, long(NULL) as WithdrawSellAmount, double(NULL) as WithdrawSellMoney, int(NULL) as TotalBidNumber, int(NULL) as TotalOfferNumber, int(NULL) as MaxBidDur, int(NULL) as MaxSellDur, int(NULL) as BidNum, int(NULL) as SellNum, LocalTime, SeqNo from t
+    n2 =  t.size()
+    t = unionAll(temp,t,byColName = true)
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}
+
+def process6280_2(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    update t set TradingPhaseCode = TradingPhaseCode.trim()
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    t = select 'sz' as Market, concatDateTime(loadDate, TradeTime) as TradeTime, MDStreamID, SecurityID, SecurityIDSource, TradingPhaseCode, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, LastPrice, OpenPrice, HighPrice, LowPrice, LastPrice as ClosePrice, DifPrice1, DifPrice2, PE1, PE2, PreCloseIOPV, IOPV, TotalBidQty, WeightedAvgBidPx, TotalOfferQty, WeightedAvgOfferPx, UpLimitPx, DownLimitPx, OpenInt, OptPremiumRatio, fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6, AskPrice7,AskPrice8,AskPrice9,AskPrice10) as OfferPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrice, fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as OfferOrderQty, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidOrderQty, fixedLengthArrayVector(NumOrdersB1,NumOrdersB2,NumOrdersB3,NumOrdersB4,NumOrdersB5,NumOrdersB6,NumOrdersB7,NumOrdersB8,NumOrdersB9,NumOrdersB10) as BidNumOrders, fixedLengthArrayVector(NumOrdersS1,NumOrdersS2,NumOrdersS3,NumOrdersS4,NumOrdersS5,NumOrdersS6,NumOrdersS7,NumOrdersS8,NumOrdersS9,NumOrdersS10) as OfferNumOrders, int(NULL) as ETFBuyNumber, long(NULL) as ETFBuyAmount, double(NULL) as ETFBuyMoney, int(NULL) as ETFSellNumber, long(NULL) as ETFSellAmount, double(NULL) as ETFSellMoney, double(NULL) as YieldToMatu, int(NULL) as WithdrawBuyNumber, long(NULL) as WithdrawBuyAmount, double(NULL) as WithdrawBuyMoney, int(NULL) as WithdrawSellNumber, long(NULL) as WithdrawSellAmount, double(NULL) as WithdrawSellMoney, int(NULL) as TotalBidNumber, int(NULL) as TotalOfferNumber, int(NULL) as MaxBidDur, int(NULL) as MaxSellDur, int(NULL) as BidNum, int(NULL) as SellNum, LocalTime, SeqNo from t
+    n2 = t.size()
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}
+
+def processSZMarketData(dateFile, mutable t,dataRange){
+    n1 = t.size()
+    loadDate = temporalParse(dateFile,"yyyyMMdd")
+    names = `Market`TradeTime`MDStreamID`SecurityID`NumImageStatus`SecurityIDSource`TradingPhaseCode`PreCloPrice`NumTrades`TotalVolumeTrade`TotalValueTrade`LastPrice`OpenPrice`HighPrice`LowPrice`ClosePrice`DifPrice1`DifPrice2`PE1`PE2`PreCloseIOPV`IOPV`TotalBidQty`WeightedAvgBidPx`TotalOfferQty`WeightedAvgOfferPx`UpLimitPx`DownLimitPx`OpenInt`OptPremiumRatio`OfferPrice`BidPrice`OfferOrderQty`BidOrderQty`BidNumOrders`OfferNumOrders`ETFBuyNumber`ETFBuyAmount`ETFBuyMoney`ETFSellNumber`ETFSellAmount`ETFSellMoney`YieldToMatu`WithdrawBuyNumber`WithdrawBuyAmount`WithdrawBuyMoney`WithdrawSellNumber`WithdrawSellAmount`WithdrawSellMoney`TotalBidNumber`TotalOfferNumber`MaxBidDur`MaxSellDur`BidNum`SellNum
+    types = ["STRING","TIMESTAMP","INT","SYMBOL","INT","INT","SYMBOL","DOUBLE","INT","LONG","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","DOUBLE","LONG","DOUBLE","LONG","DOUBLE","DOUBLE","DOUBLE","LONG","DOUBLE","DOUBLE[]","DOUBLE[]","LONG[]","LONG[]","LONG[]","LONG[]","INT","LONG","DOUBLE","INT","LONG","DOUBLE","DOUBLE","INT","LONG","DOUBLE","INT","LONG","DOUBLE","INT","INT","INT","INT","INT","INT"]
+    temp = table(1:0, names, types)
+    t = select 'sz' as Market, concatDateTime(loadDate, TradeTime) as TradeTime,  SecurityID, PreCloPrice, NumTrades, TotalVolumeTrade, TotalValueTrade, LastPrice, OpenPrice, HighPrice, LowPrice, LastPrice as ClosePrice, PE1, PE2,OpenInt,TotalBidQty, WeightedAvgBidPx, TotalOfferQty, WeightedAvgOfferPx,  fixedLengthArrayVector(AskPrice1,AskPrice2,AskPrice3,AskPrice4,AskPrice5,AskPrice6, AskPrice7,AskPrice8,AskPrice9,AskPrice10) as OfferPrice, fixedLengthArrayVector(BidPrice1,BidPrice2,BidPrice3,BidPrice4,BidPrice5,BidPrice6,BidPrice7,BidPrice8,BidPrice9,BidPrice10) as BidPrice, fixedLengthArrayVector(AskVolume1,AskVolume2,AskVolume3,AskVolume4,AskVolume5,AskVolume6,AskVolume7,AskVolume8,AskVolume9,AskVolume10) as OfferOrderQty, fixedLengthArrayVector(BidVolume1,BidVolume2,BidVolume3,BidVolume4,BidVolume5,BidVolume6,BidVolume7,BidVolume8,BidVolume9,BidVolume10) as BidOrderQty,  LocalTime, SeqNo from t
+    n2 = t.size()
+    t = unionAll(temp,t,byColName = true)
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}

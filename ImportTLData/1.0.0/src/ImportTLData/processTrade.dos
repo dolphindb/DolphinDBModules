@@ -1,0 +1,249 @@
+module ImportTLData::processTrade
+
+/*
+ * @Brief: Schemas and transformations for historical trade data.
+ */
+
+/*
+ * @FunctionName: module_info
+ * @Brief: Return metadata for the ImportTLData module package.
+ * @Return: A dictionary containing moduleName, moduleVersion and isFree.
+ * @SampleUsage: module_info()
+ */
+def module_info(){
+    res = dict(STRING, ANY)
+    res["moduleName"] = "ImportTLData"
+    res["moduleVersion"] = "1.0.0"
+    res["isFree"] = true
+    return res
+}
+
+use ImportTLData::utils
+// 处理从源文件字段映射到库表的字段的处理规则
+
+
+/**返回深交所L2逐笔成交csv数据mdl_6_36_0.csv,Trade.csv的schema
+ *   example:
+schemaTB = schema6360()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schema6360(){
+    name = `ChannelNo`ApplSeqNum`MDStreamID`BidApplSeqNum`OfferApplSeqNum`SecurityID`SecurityIDSource`TradePrice`TradeQty`ExecType`TradeTime`LocalTime`SeqNo
+    typeString = `INT`LONG`INT`INT`INT`SYMBOL`INT`DOUBLE`LONG`INT`TIME`TIME`INT
+    return table(name, typeString)
+}
+
+def schemaTrade(){
+    name = `RecNo`BidApplSeqNum`OfferApplSeqNum`SecurityID`TradeTime`TradePrice`TradeQty`OrderKind`ExecType`SetNo`LocalTime`SeqNo
+    typeString = `INT`INT`INT`SYMBOL`TIME`DOUBLE`INT`SYMBOL`SYMBOL`INT`TIME`INT
+    return table(name,typeString)
+}
+
+/**返回上交所 L2 盘后固定价格交易逐笔成交csv数据mdl_4_17_0.csv的schema
+ *   example:
+schemaTB = schema4170()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schema4170(){
+    name = `DataStatus`TradeIndex`ChannelNo`SecurityID`TradeTime`TradePrice`TradeQty`TradeMoney`BidApplSeqNum`OfferApplSeqNum`TradeBSFlag`LocalTime`SeqNo
+    typeString = `INT`INT`INT`SYMBOL`TIME`DOUBLE`LONG`DOUBLE`LONG`LONG`SYMBOL`TIME`LONG
+    return table(name, typeString)
+}
+
+def schemaTrade4240(){
+    //与4.17相比，减少了·DataStatus·BizIndex
+    name = `TradeIndex`ChannelNo`SecurityID`TradeTime`OrderType`BidApplSeqNum`OfferApplSeqNum`TradePrice`TradeQty`TradeMoney`TradeBSFlag`LocalTime`SeqNo
+    typeString = `INT`INT`SYMBOL`TIME`SYMBOL`LONG`LONG`DOUBLE`LONG`DOUBLE`SYMBOL`TIME`LONG
+    return table(name, typeString)
+}
+//深交所债券
+def schema6440(){
+    name = `ChannelNo`ApplSeqNum`MDStreamID`BidApplSeqNum`OfferApplSeqNum`SecurityID`SecurityIDSource`TradePrice`TradeQty`ExecType`TradeTime`LocalTime`SeqNo
+    typeString = `INT`LONG`INT`INT`INT`SYMBOL`INT`DOUBLE`LONG`INT`TIME`TIME`INT
+    return table(name, typeString)
+}
+
+//上交所债券
+def schemaTrade4210(){
+    name = `SecurityID`TradeTime`ChannelNo`TradeIndex`Type`BidApplSeqNum`OfferApplSeqNum`TradePrice`TradeQty`TradeMoney`TradeBSFlag`LocalTime`SeqNo
+    typeString = `SYMBOL`TIME`INT`INT`CHAR`INT`INT`DOUBLE`INT`DOUBLE`SYMBOL`TIME`INT
+    return table(name, typeString)
+}
+
+/**返回上交所L2逐笔成交csv数据Transaction.csv的schema
+ *   example:
+schemaTB = schemaTransaction()
+tmpData1 = ploadText(filename=csvPath, schema=schemaTB)
+ */
+def schemaTransaction_1(){
+    name = `DataStatus`TradeIndex`ChannelNo`SecurityID`TradeTime`TradePrice`TradeQty`TradeMoney`BidApplSeqNum`OfferApplSeqNum`TradeBSFlag`LocalTime`SeqNo
+    typeString = `INT`INT`INT`SYMBOL`TIME`DOUBLE`LONG`DOUBLE`INT`INT`SYMBOL`TIME`INT
+    return table(name, typeString)
+}
+
+def schemaTransaction_2(){
+    name = `DataStatus`TradeIndex`ChannelNo`SecurityID`TradeTime`TradePrice`TradeQty`TradeMoney`BidApplSeqNum`OfferApplSeqNum`TradeBSFlag`BizIndex`LocalTime`SeqNo
+    typeString = `INT`INT`INT`SYMBOL`TIME`DOUBLE`LONG`DOUBLE`INT`INT`SYMBOL`LONG`TIME`INT
+    return table(name, typeString)
+}
+
+
+/**深交所L2逐笔成交csv数据mdl_6_36_0.csv，Trade.csv读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+*/
+def process6360(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    t = select * from t where isDuplicated([ChannelNo, ApplSeqNum, MDStreamID, BidApplSeqNum, OfferApplSeqNum, SecurityID, SecurityIDSource, TradePrice, TradeQty, ExecType, TradeTime], FIRST) = false
+    n2 = t.size()
+    update t set TradeBSFlag = iif(BidApplSeqNum>OfferApplSeqNum,"B","S")
+    update t set Market = `sz
+    update t set DataStatus=int(NULL)
+    update t set TradeIndex=int(NULL)
+    update t set TradeMoney=double(NULL)
+    update t set BizIndex=long(NULL)
+
+    t,n2 = filterData(t,dataRange,"sz")
+
+    reorderColumns!(t, `ChannelNo`ApplSeqNum`MDStreamID`BidApplSeqNum`OfferApplSeqNum`SecurityID`SecurityIDSource`TradePrice`TradeQty`ExecType`TradeTime`LocalTime`SeqNo`TradeBSFlag`Market`DataStatus`TradeIndex`TradeMoney`BizIndex)
+    return t,n1,n2
+}
+
+
+def processTrade(loadDate,mutable t,dataRange){
+    n1 = t.size()
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    t = select SetNo as ChannelNo, RecNo as ApplSeqNum, int(NULL) as MDStreamID, BidApplSeqNum, OfferApplSeqNum, SecurityID, int(NULL) as SecurityIDSource,TradePrice, TradeQty, OrderKind as TradeBSFlag, ExecType, TradeTime, LocalTime, SeqNo from t where isDuplicated([BidApplSeqNum, OfferApplSeqNum, SecurityID, TradePrice, TradeQty, ExecType, TradeTime],FIRST) = false
+    n2 = t.size()
+    Exec_Type=t.ExecType
+    Exec_Type=iif(Exec_Type in ["C"],52,70)
+    t.replaceColumn!(`ExecType, Exec_Type)
+    ////update res set TradeBSFlag = string(NULL)
+    update t set Market = `sz
+    update t set DataStatus=int(NULL)
+    update t set TradeIndex=int(NULL)
+    update t set TradeMoney=double(NULL)
+    update t set BizIndex=long(NULL)
+
+    t,n2 = filterData(t ,dataRange,"sz")
+
+    reorderColumns!(t, `ChannelNo`ApplSeqNum`MDStreamID`BidApplSeqNum`OfferApplSeqNum`SecurityID`SecurityIDSource`TradePrice`TradeQty`ExecType`TradeTime`LocalTime`SeqNo`TradeBSFlag`Market`DataStatus`TradeIndex`TradeMoney`BizIndex)
+    return t,n1,n2
+}
+/**上交所L2逐笔成交csv数据Transaction.csv，读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+*/
+def processTransaction_1(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    t = select * from t where isDuplicated([DataStatus, TradeIndex, ChannelNo, SecurityID, TradeTime, TradePrice, TradeQty, TradeMoney, BidApplSeqNum, OfferApplSeqNum, TradeBSFlag], FIRST) = false
+    n2 = t.size()
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set ExecType = int(NULL)
+    update t set ApplSeqNum = long(NULL)
+    update t set BizIndex = long(NULL)
+    reorderColumns!(t, `ChannelNo`ApplSeqNum`MDStreamID`BidApplSeqNum`OfferApplSeqNum`SecurityID`SecurityIDSource`TradePrice`TradeQty`ExecType`TradeTime`LocalTime`SeqNo`TradeBSFlag`Market`DataStatus`TradeIndex`TradeMoney`BizIndex)
+
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+def processTransaction_2(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set ExecType = int(NULL)
+    update t set ApplSeqNum = long(NULL)
+    t = select  ChannelNo,ApplSeqNum,MDStreamID,BidApplSeqNum,OfferApplSeqNum,
+    SecurityID,SecurityIDSource,TradePrice,TradeQty,ExecType,TradeTime,LocalTime,SeqNo,TradeBSFlag,Market,DataStatus,TradeIndex,TradeMoney,BizIndex from t where isDuplicated([DataStatus, TradeIndex, ChannelNo, SecurityID, TradeTime, TradePrice, TradeQty, TradeMoney, BidApplSeqNum, OfferApplSeqNum, TradeBSFlag, BizIndex], FIRST) = false
+    n2 = t.size()
+
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+/**上交所 L2 盘后固定价格交易逐笔成交csv数据mdl_4_17_0.csv读进内存后的处理函数
+  *   @Para1:导入数据的日期  @Para2:内存表对象
+*/
+def process4170(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set ExecType = int(NULL)
+    update t set BizIndex = long(NULL)
+    update t set ApplSeqNum = long(NULL)
+    t = select  ChannelNo,ApplSeqNum,MDStreamID,BidApplSeqNum,OfferApplSeqNum,
+    SecurityID,SecurityIDSource,TradePrice,TradeQty,ExecType,TradeTime,LocalTime,SeqNo,TradeBSFlag,
+    Market,DataStatus,TradeIndex,TradeMoney,BizIndex from t where isDuplicated([DataStatus, TradeIndex,ChannelNo, SecurityID, TradeTime, TradePrice, TradeQty, TradeMoney, BidApplSeqNum, OfferApplSeqNum, TradeBSFlag], FIRST)  = false
+    n2 = t.size()
+
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+def processTrade4240(loadDate, mutable t,dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set ExecType = int(NULL)
+    update t set BizIndex = TradeIndex
+    update t set ApplSeqNum = long(NULL)
+    update t set DataStatus = int(NULL)
+    t = select * from t where OrderType='T'
+
+    t.dropColumns!(`OrderType)
+    t = select ChannelNo,ApplSeqNum,MDStreamID,BidApplSeqNum,OfferApplSeqNum,
+    SecurityID,SecurityIDSource,TradePrice,TradeQty,ExecType,TradeTime,LocalTime,SeqNo,TradeBSFlag,
+    Market,DataStatus,TradeIndex,TradeMoney,BizIndex from t where isDuplicated([DataStatus, TradeIndex,ChannelNo, SecurityID, TradeTime, TradePrice, TradeQty, TradeMoney, BidApplSeqNum, OfferApplSeqNum, TradeBSFlag], FIRST)  = false
+
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}
+
+def process6440(loadDate, mutable t, dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    t = select * from t where isDuplicated([ChannelNo, ApplSeqNum, MDStreamID, BidApplSeqNum, OfferApplSeqNum, SecurityID, SecurityIDSource, TradePrice, TradeQty, ExecType, TradeTime], FIRST) = false
+    n2 = t.size()
+    update t set TradeBSFlag = string(NULL)
+    update t set Market = `sz
+    update t set DataStatus=int(NULL)
+    update t set TradeIndex=int(NULL)
+    update t set TradeMoney=double(NULL)
+    update t set BizIndex=long(NULL)
+
+    t,n2 = filterData(t,dataRange,"sz")
+    return t,n1,n2
+}
+
+def processTrade4210(loadDate, mutable t, dataRange){
+    day = temporalParse(loadDate,"yyyyMMdd")
+    t.replaceColumn!(`TradeTime, concatDateTime(day, t.TradeTime))
+    n1 = t.size()
+    update t set BizIndex = long(NULL)
+    update t set DataStatus = int(NULL)
+    update t set Market = `sh
+    update t set MDStreamID = int(NULL)
+    update t set SecurityIDSource = int(NULL)
+    update t set ExecType = int(NULL)
+    update t set ApplSeqNum = long(NULL)
+    t = select  ChannelNo,ApplSeqNum,MDStreamID,BidApplSeqNum,OfferApplSeqNum,SecurityID,SecurityIDSource,TradePrice,TradeQty,ExecType,TradeTime,LocalTime,SeqNo,TradeBSFlag,Market,DataStatus,TradeIndex,TradeMoney,BizIndex from t where isDuplicated([DataStatus, TradeIndex, ChannelNo, SecurityID, TradeTime, TradePrice, TradeQty, TradeMoney, BidApplSeqNum, OfferApplSeqNum, TradeBSFlag, BizIndex], FIRST) = false and Type = 'T'
+    n2 = t.size()
+    t,n2 = filterData(t,dataRange,"sh")
+    return t,n1,n2
+}

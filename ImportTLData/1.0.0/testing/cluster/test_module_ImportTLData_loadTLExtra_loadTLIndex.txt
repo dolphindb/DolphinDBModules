@@ -1,0 +1,472 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/../../../plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLExtra
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_prepare"
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_index"
+tableName = "index"
+filePath = DATA_DIR + "/TLData/TLDataIndex/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_num_of_args_less_than_8", syntaxError = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_num_of_args_more_than_9", syntaxError = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz", 1)
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("tlIndexUser1") } catch(err) { print(err) }
+go
+
+createUser("tlIndexUser1", "123456")
+
+loadTLIndex("tlIndexUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// Date range
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_endDate_less_than_startDate", exception = 1
+loadTLIndex(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_date_range_without_trade_date", exception = 1
+loadTLIndex(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, loadType, "sz")
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_NULL", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, NULL, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_date", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_string_vector", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_unexists", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_missing_file_all", exception = 1
+// No required CSV files or ZIP archives on this date.
+loadTLIndex(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "all")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_missing_file_sh", exception = 1
+loadTLIndex(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_missing_file_sz", exception = 1
+loadTLIndex(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_not_csv", exception = 1
+// Invalid content in 20230202/mdl_6_29_0.csv.
+loadTLIndex(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_schema_not_match", exception = 1
+// Missing columns in 20230201/mdl_6_29_0.csv.
+loadTLIndex(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_filePath_colType_not_match", exception = 1
+// Invalid numeric data in 20230201_Index.csv.
+// loadTLIndex(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_empty_file", exception = 1
+// Zero-byte 20230209/mdl_6_29_0.csv.
+loadTLIndex(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, loadType, "sz")
+
+
+// loadType
+// Invalid values are expected to raise exceptions.
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_loadType_NULL", exception = 1
+// loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, NULL, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_loadType_int", exception = 1
+// loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, 1, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_loadType_string_vector", exception = 1
+// loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"], "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_loadType_unsupported_value", exception = 1
+// loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, "bat", "sz")
+
+
+// exchange
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_NULL", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, NULL)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_int", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, 1)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_string_vector", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, ["sz", "sh"])
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_unsupported_value", exception = 1
+loadTLIndex(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "hello")
+
+
+// Shenzhen mapping boundary
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_sz_before_supported_date", exception = 1
+loadTLIndex(userName, password, 2016.05.06, 2016.05.06, dbname, tableName, filePath, loadType, "sz")
+
+
+// Single-day / multi-day imports
+// Prepare 99 distinct output records per day.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == 2023.02.06)
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where date(TradeTime) = 2023.02.06) == 99
+assert 3, (exec count(*) from re where date(TradeTime) = 2023.02.07) == 99
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLIndex(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 1, re.size() == 99
+
+r = loadTLIndex(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 2, re.size() == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "daily", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Exchange selection
+// Prepare 99 distinct output records per exchange on 20230208.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_sh"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sh")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_sz"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_exchange_default"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+
+// Reimporting one exchange preserves the other exchange.
+// 重新导入深圳数据时，是否会误删同一天的上海数据
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_reimport_sz_preserves_sh"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "all")
+r = loadTLIndex(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 198
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+
+// Data size
+// Records must have distinct processing keys, including distinct SeqNo.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLIndex(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2000 distinct records in 20230213_Index.csv.
+r = loadTLIndex(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_more_than_2000000_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2100000 distinct records in 20230214_Index.csv.
+r = loadTLIndex(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2100000
+
+
+// Duplicate records
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_sz_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 records: two identical copies of each of 99 index records.
+// SeqNo remains identical within each pair.
+r = loadTLIndex(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_sh_duplicate_records"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 records: two identical copies of each of 99 index records.
+// SeqNo remains identical within each pair.
+r = loadTLIndex(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Shanghai TradeTime is generated from UpdateTime.
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_sh_TradeTime_uses_UpdateTime"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// UpdateTime=09:30:01.000, TradeTime=09:29:59.000.
+r = loadTLIndex(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.TradeTime[0] == 2023.02.22T09:30:01.000
+
+
+// Shanghai field mapping
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_sh_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// UpdateTime=09:30:00.000, DataStatus=0, SecurityID="000001",
+// PreCloseIndex=3200.5, OpenIndex=3210.5,
+// Turnover=1000000, HighIndex=3220.5, LowIndex=3190.5,
+// LastIndex=3215.5, TradeTime=09:29:59.000,
+// TradeVolume=10000, CloseIndex=3216.5,
+// LocalTime=09:30:00.100, SeqNo=7.
+r = loadTLIndex(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.Market[0] == "sh"
+assert 3, re.SecurityID[0] == "000001"
+assert 4, re.TradeTime[0] == 2023.02.23T09:30:00.000
+assert 5, re.DataStatus[0] == 0
+assert 6, re.PreCloseIndex[0] == 3200.5
+assert 7, re.OpenIndex[0] == 3210.5
+assert 8, re.HighIndex[0] == 3220.5
+assert 9, re.LowIndex[0] == 3190.5
+assert 10, re.LastIndex[0] == 3215.5
+assert 11, re.CloseIndex[0] == 3216.5
+assert 12, re.TradeVolume[0] == 10000
+assert 13, re.Turnover[0] == 1000000
+assert 14, re.LocalTime[0] == 09:30:00.100
+assert 15, re.SeqNo[0] == 7
+assert 16, isNull(re.MDStreamID[0])
+assert 17, isNull(re.SecurityIDSource[0])
+assert 18, isNull(re.TradingPhaseCode[0])
+
+
+// Shenzhen field mapping
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_sz_field_mapping"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One source record:
+// TradeTime=09:30:00.000, MDStreamID=10, SecurityID=399001,
+// SecurityIDSource=102, TradingPhaseCode="T0",
+// TurnNum=10, TradeVolume=10000, Turnover=1000000,
+// LastIndex=12000.5, PreCloseIndex=11900.5,
+// OpenIndex=11950.5, HighIndex=12100.5, LowIndex=11800.5,
+// LocalTime=09:30:00.100, SeqNo=8.
+r = loadTLIndex(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+assert 2, re.Market[0] == "sz"
+assert 3, re.SecurityID[0] == "399001"
+assert 4, re.TradeTime[0] == 2023.02.24T09:30:00.000
+assert 5, re.MDStreamID[0] == 10
+assert 6, re.SecurityIDSource[0] == 102
+assert 7, re.TradingPhaseCode[0] == "T0"
+assert 8, re.TradeVolume[0] == 10000
+assert 9, re.Turnover[0] == 1000000
+assert 10, re.LastIndex[0] == 12000.5
+assert 11, re.PreCloseIndex[0] == 11900.5
+assert 12, re.OpenIndex[0] == 11950.5
+assert 13, re.HighIndex[0] == 12100.5
+assert 14, re.LowIndex[0] == 11800.5
+assert 15, re.LocalTime[0] == 09:30:00.100
+assert 16, re.SeqNo[0] == 8
+assert 17, isNull(re.DataStatus[0])
+assert 18, isNull(re.CloseIndex[0])
+
+
+// First supported Shenzhen trading date
+
+@testing:case="test_module_ImportTLData_loadTLExtra_loadTLIndex_sz_first_supported_trade_date"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20160509/mdl_6_29_0.csv contains 99 distinct records.
+// The mapping starts on 2016.05.07, which is a non-trading day.
+r = loadTLIndex(userName, password, 2016.05.09, 2016.05.09, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+assert 3, all(date(re.TradeTime) == 2016.05.09)
+
+

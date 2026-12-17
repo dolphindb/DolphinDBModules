@@ -1,0 +1,559 @@
+#include "setup/settings.txt"
+
+try {
+    loadPlugin(getHomeDir() + "/plugins/zip/PluginZip.txt")
+} catch(ex) {
+    print(ex)
+}
+go
+
+use ImportTLData::loadTLTrade
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_prepare"
+startDate = 2023.02.06
+endDate = 2023.02.06
+loadType = "batch"
+userName = "admin"
+password = "123456"
+dbname = "dfs://level2_tl_trade_stock"
+tableName = "trade"
+filePath = DATA_DIR + "/TLData/TLDataTradeStock/"
+
+
+// Argument count
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_num_of_args_less_than_8", syntaxError = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_num_of_args_more_than_9", syntaxError = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "sz", 1)
+
+
+// Permission
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_user_has_no_access_to_create_db", exception = 1
+login("admin", "123456")
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+try { deleteUser("tradeStockUser1") } catch(err) { print(err) }
+go
+
+createUser("tradeStockUser1", "123456")
+
+loadTLTradeStock("tradeStockUser1", "123456", startDate, endDate, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_user_has_no_access_to_create_db_clear"
+login("admin", "123456")
+
+
+// startDate / endDate
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_endDate_less_than_startDate", exception = 1
+loadTLTradeStock(userName, password, 2023.02.06, 2023.02.05, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_date_range_without_trade_date", exception = 1
+loadTLTradeStock(userName, password, 2023.02.04, 2023.02.04, dbname, tableName, filePath, loadType, "sz")
+
+
+// filePath / source files
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_NULL", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, NULL, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_date", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, 2023.02.06, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_string_vector", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, [filePath], loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_unexists", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, "/unexists", loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_missing_file_all", exception = 1
+// No required CSV files or ZIP archives on this date.
+loadTLTradeStock(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "all")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_missing_file_sh", exception = 1
+loadTLTradeStock(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_missing_file_sz", exception = 1
+loadTLTradeStock(userName, password, 2023.02.03, 2023.02.03, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_not_csv", exception = 1
+// Invalid content in 20230202/mdl_6_36_0.csv.
+loadTLTradeStock(userName, password, 2023.02.02, 2023.02.02, dbname, tableName, filePath, loadType, "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_schema_not_match", exception = 1
+// Missing columns in 20230201/mdl_6_36_0.csv.
+loadTLTradeStock(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_filePath_colType_not_match", exception = 1
+// Invalid numeric data in 20230201_Transaction.csv.
+// 20230201/mdl_4_17_0.csv is valid and nonempty.
+// loadTLTradeStock(userName, password, 2023.02.01, 2023.02.01, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_empty_file", exception = 1
+// Zero-byte 20230209/mdl_6_36_0.csv.
+loadTLTradeStock(userName, password, 2023.02.09, 2023.02.09, dbname, tableName, filePath, loadType, "sz")
+
+
+// loadType
+// Invalid values are expected to raise exceptions.
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_loadType_NULL", exception = 1
+// loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, NULL, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_loadType_int", exception = 1
+// loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, 1, "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_loadType_string_vector", exception = 1
+// loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, ["batch"], "sz")
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_loadType_unsupported_value", exception = 1
+// loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, "bat", "sz")
+
+
+// exchange
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_NULL", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, NULL)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_int", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, 1)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_string_vector", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, ["sz", "sh"])
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_unsupported_value", exception = 1
+loadTLTradeStock(userName, password, startDate, endDate, dbname, tableName, filePath, loadType, "hello")
+
+
+// Shanghai dependencies
+// Missing files must have no corresponding ZIP archives.
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_missing_after_hours_trade", exception = 1
+// Only 20230217_Transaction.csv exists.
+// 20230217/mdl_4_17_0.csv and its ZIP archive are absent.
+loadTLTradeStock(userName, password, 2023.02.17, 2023.02.17, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_missing_main_trade", exception = 1
+// Only 20230220/mdl_4_17_0.csv exists.
+// 20230220_Transaction.csv and its ZIP archive are absent.
+loadTLTradeStock(userName, password, 2023.02.20, 2023.02.20, dbname, tableName, filePath, loadType, "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_empty_after_hours_trade", exception = 1
+// 20230221_Transaction.csv is valid.
+// 20230221/mdl_4_17_0.csv is zero bytes.
+loadTLTradeStock(userName, password, 2023.02.21, 2023.02.21, dbname, tableName, filePath, loadType, "sh")
+
+
+// Single-day / multi-day imports
+// Prepare 99 distinct Shenzhen records per day.
+// No rebuild files are present.
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_startDate_equal_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(date(re.TradeTime) == 2023.02.06)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_startDate_less_than_endDate"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Existing database
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_database_exists", exception = 1
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+db = database(dbname, HASH, [INT, 4])
+dummy = table(1..10 as id, take(`A`B`C, 10) as sym)
+pt = db.createPartitionedTable(dummy, `pt, `id).append!(dummy)
+
+r = loadTLTradeStock(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+
+// Repeated import
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_import_twice"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 1, re.size() == 99
+
+r = loadTLTradeStock(userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+assert 2, re.size() == 99
+
+
+// daily / batch
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_loadType_daily"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "daily", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_loadType_batch"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.06, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+
+
+// Exchange selection
+// On 20230208:
+// Shenzhen: mdl_6_36_0.csv contains 99 distinct trades.
+// Shanghai: 20230208_Transaction.csv contains 98 distinct trades;
+//           mdl_4_17_0.csv contains one additional trade.
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_all"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "all")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_sh"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sh")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_sz"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sz")
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_exchange_default"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+r = loadTLTradeStock(userName, password, 2023.02.08, 2023.02.08, dbname, tableName, filePath, "batch")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99 * 2
+assert 2, (exec count(*) from re where Market = "sz") == 99
+assert 3, (exec count(*) from re where Market = "sh") == 99
+
+
+// Data size
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_1_row"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// One distinct record in 20230210/mdl_6_36_0.csv.
+r = loadTLTradeStock(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 1
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_more_than_1024_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 1999 distinct Transaction records and one after-hours record.
+r = loadTLTradeStock(userName, password, 2023.02.13, 2023.02.13, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2000
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_more_than_2000000_rows"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 2099999 distinct Transaction records and one after-hours record.
+r = loadTLTradeStock(userName, password, 2023.02.14, 2023.02.14, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 2100000
+
+
+// Background jobs
+
+// @testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_submitJob"
+// if (existsDatabase(dbname)) {
+//     dropDatabase(dbname)
+// }
+
+// // Initialize the database and table with one Shenzhen record.
+// loadTLTradeStock(userName, password, 2023.02.10, 2023.02.10, dbname, tableName, filePath, "batch", "sz")
+
+// job1 = submitJob("loadTLTradeStock_job1", "", loadTLTradeStock, userName, password, 2023.02.06, 2023.02.06, dbname, tableName, filePath, "batch", "sz")
+// job2 = submitJob("loadTLTradeStock_job2", "", loadTLTradeStock, userName, password, 2023.02.07, 2023.02.07, dbname, tableName, filePath, "batch", "sz")
+
+// getJobReturn(job1, true)
+// getJobReturn(job2, true)
+
+// re = select * from loadTable(dbname, tableName)
+
+// assert 1, re.size() == 199
+
+
+// Shenzhen duplicate records
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sz_duplicate_trades"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 198 source records: two identical copies of each of 99 trades.
+r = loadTLTradeStock(userName, password, 2023.02.27, 2023.02.27, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Shenzhen buy/sell flag conversion
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sz_tradeBSFlag"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Three records with ApplSeqNum 1, 2, 3.
+// BidApplSeqNum / OfferApplSeqNum: (20, 10), (10, 20), (10, 10).
+r = loadTLTradeStock(userName, password, 2023.02.22, 2023.02.22, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName) order by ApplSeqNum
+
+assert 1, re.size() == 3
+assert 2, re.TradeBSFlag[0] == "B"
+assert 3, re.TradeBSFlag[1] == "S"
+assert 4, re.TradeBSFlag[2] == "S"
+
+
+// Shanghai main and after-hours trades are appended.
+// 普通成交和盘后成交是否都被追加到目标表
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_append_after_hours_trade"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 99 main trades with SecurityID 600001.
+// Three after-hours trades with SecurityID 688001.
+// All records are distinct within each source file.
+r = loadTLTradeStock(userName, password, 2023.02.16, 2023.02.16, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 102
+assert 2, (exec count(*) from re where SecurityID = "600001") == 99
+assert 3, (exec count(*) from re where SecurityID = "688001") == 3
+
+
+// Shanghai duplicate records
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_duplicate_trades"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Transaction: 196 records, two identical copies of each of 98 trades.
+// mdl_4_17_0.csv: two identical copies of one additional trade.
+r = loadTLTradeStock(userName, password, 2023.02.28, 2023.02.28, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Shanghai Transaction column compatibility
+// Both dates require a valid nonempty mdl_4_17_0.csv.
+// 上海 Transaction.csv 没有 BizIndex 列时，函数能否兼容导入
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_transaction_without_BizIndex"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Transaction has 13 columns using schemaTransaction_1.
+// Prepare 98 main trades and one after-hours trade.
+r = loadTLTradeStock(userName, password, 2023.02.23, 2023.02.23, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(isNull(re.BizIndex))
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_transaction_with_BizIndex"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// Transaction has 14 columns using schemaTransaction_2.
+// Main trades: SecurityID 600001, BizIndex 1..98.
+// After-hours trade: SecurityID 688001, BizIndex becomes NULL.
+r = loadTLTradeStock(userName, password, 2023.02.24, 2023.02.24, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+mainRe = select * from re where SecurityID = "600001" order by BizIndex
+afterRe = select * from re where SecurityID = "688001"
+
+assert 2, mainRe.size() == 98
+assert 3, all(mainRe.BizIndex == long(1..98))
+assert 4, afterRe.size() == 1
+assert 5, all(isNull(afterRe.BizIndex))
+
+
+// Rebuild file is optional.
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sz_rebuild_file_absent"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 99 main records in 20201229/mdl_6_36_0.csv.
+// No mdl_6_36_0_rebuild.csv or corresponding ZIP archive.
+r = loadTLTradeStock(userName, password, 2020.12.29, 2020.12.29, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+
+// Historical Shenzhen format
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sz_historical_trade"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// SZ/20150105_Trade.csv using schemaTrade.
+// Prepare 99 distinct records; no rebuild file.
+r = loadTLTradeStock(userName, password, 2015.01.05, 2015.01.05, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 96
+assert 2, all(re.Market == "sz")
+assert 3, all(date(re.TradeTime) == 2015.01.05)
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sz_historical_ExecType_conversion"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// SZ/20150106_Trade.csv:
+// Three records with TradePrice 1, 2, 3 and ExecType "C", "F", "X".
+r = loadTLTradeStock(userName, password, 2015.01.06, 2015.01.06, dbname, tableName, filePath, "batch", "sz")
+
+re = select * from loadTable(dbname, tableName) order by TradePrice
+
+assert 1, re.size() == 3
+assert 2, re.ExecType[0] == 52
+assert 3, re.ExecType[1] == 70
+assert 4, re.ExecType[2] == 70
+
+
+// Historical Shanghai format
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_historical_transaction"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// SH/20150105_Transaction.csv using schemaTransaction_1.
+// Prepare 99 distinct records.
+// No mdl_4_17_0.csv mapping exists on this date.
+r = loadTLTradeStock(userName, password, 2015.01.05, 2015.01.05, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+assert 2, all(re.Market == "sh")
+assert 3, all(date(re.TradeTime) == 2015.01.05)
+
+// Shanghai unified order/trade format
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_before_unified_format"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20231201_Transaction.csv contains 98 distinct records.
+// 20231201/mdl_4_17_0.csv contains one distinct record.
+r = loadTLTradeStock(userName, password, 2023.12.01, 2023.12.01, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 99
+
+@testing:case="test_module_ImportTLData_loadTLTrade_loadTLTradeStock_sh_unified_format_filters_OrderType"
+if (existsDatabase(dbname)) {
+    dropDatabase(dbname)
+}
+
+// 20241231/mdl_4_24_0.csv contains four records:
+// Two OrderType="T", one OrderType="A", one OrderType="D".
+// The two trades have SecurityID 600001 and TradeIndex 1, 2.
+// 20231204/mdl_4_17_0.csv contains one trade with SecurityID 688001.
+r = loadTLTradeStock(userName, password, 2024.12.31, 2024.12.31, dbname, tableName, filePath, "batch", "sh")
+
+re = select * from loadTable(dbname, tableName)
+
+assert 1, re.size() == 3
+
